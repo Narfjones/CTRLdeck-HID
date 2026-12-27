@@ -14,7 +14,9 @@ use crate::config::{AppConfig, AudioTarget};
 use crate::dsp::SliderFilter;
 use crate::macro_engine::{execute_macro_action, now_ms, InternalMacroEffect, MacroExecutionEvent};
 #[cfg(feature = "real-hid")]
-use crate::protocol::{DEFAULT_USAGE_PAGE, KNOWN_PRO_MICRO_VIDS};
+use crate::protocol::{
+    is_raw_hid_usage_page, DEFAULT_USAGE, DEFAULT_USAGE_PAGE, KNOWN_PRO_MICRO_VIDS,
+};
 use crate::protocol::{DeviceModel, HidInputReport, MAX_BUTTONS, MAX_SLIDERS, PROTOCOL_VERSION};
 use parking_lot::{Mutex, RwLock};
 use serde::{Deserialize, Serialize};
@@ -581,54 +583,119 @@ fn run_hid_loop(engine: Arc<PulseDeckEngine>) {
             (cfg.hardware.usb_vid, cfg.hardware.usb_pid)
         };
 
-        let candidate = api.device_list().find(|info| {
-            let vid_ok = match vid_filter {
-                Some(v) => info.vendor_id() == v,
-                None => KNOWN_PRO_MICRO_VIDS.contains(&info.vendor_id()),
-            };
-            let pid_ok = match pid_filter {
-                Some(p) => info.product_id() == p,
-                None => true,
-            };
-            let usage_ok = info.usage_page() == DEFAULT_USAGE_PAGE || info.usage_page() == 0;
-            vid_ok && pid_ok && usage_ok
-        });
+        // Rank HID interfaces:
+        // 0 = known/configured Pro Micro VID + exact NicoHood RawHID usage page (0xFFC0)
+        // 1 = known/configured Pro Micro VID + any vendor RawHID usage page (0xFF00..=0xFFFF or 0)
+        // 2 = any VID (when no explicit VID filter) + exact NicoHood RawHID (0xFFC0 / 0x0C00)
+        let mut ranked_candidates: Vec<(u8, &hidapi::DeviceInfo)> = api
+            .device_list()
+            .filter_map(|info| {
+                let pid_ok = match pid_filter {
+                    Some(p) => info.product_id() == p,
+                    None => true,
+                };
+                if !pid_ok {
+                    return None;
+                }
 
-        let Some(dev_info) = candidate else {
+                let vid_matches = match vid_filter {
+                    Some(v) => info.vendor_id() == v,
+                    None => KNOWN_PRO_MICRO_VIDS.contains(&info.vendor_id()),
+                };
+
+                if vid_matches && info.usage_page() == DEFAULT_USAGE_PAGE {
+                    Some((0, info))
+                } else if vid_matches && is_raw_hid_usage_page(info.usage_page()) {
+                    Some((1, info))
+                } else if vid_filter.is_none()
+                    && info.usage_page() == DEFAULT_USAGE_PAGE
+                    && info.usage() == DEFAULT_USAGE
+                {
+                    Some((2, info))
+                } else {
+                    None
+                }
+            })
+            .collect();
+
+        ranked_candidates.sort_by_key(|(priority, _)| *priority);
+
+        if ranked_candidates.is_empty() {
             engine.hid_connected.store(false, Ordering::Relaxed);
             thread::sleep(Duration::from_millis(1200));
             continue;
-        };
+        }
 
-        let label = format!(
-            "{} ({:04X}:{:04X})",
-            dev_info.product_string().unwrap_or("Pro Micro Raw HID"),
-            dev_info.vendor_id(),
-            dev_info.product_id()
-        );
+        let mut connected_any = false;
+        for (priority, dev_info) in ranked_candidates {
+            if engine.shutdown.load(Ordering::Relaxed) {
+                break;
+            }
 
-        let Ok(device) = dev_info.open_device(&api) else {
-            thread::sleep(Duration::from_millis(1000));
-            continue;
-        };
+            let label = format!(
+                "{} ({:04X}:{:04X})",
+                dev_info.product_string().unwrap_or("Pro Micro Raw HID"),
+                dev_info.vendor_id(),
+                dev_info.product_id()
+            );
 
-        *engine.device_name.write() = label;
-        engine.hid_connected.store(true, Ordering::Relaxed);
+            let Ok(device) = dev_info.open_device(&api) else {
+                continue;
+            };
 
-        while !engine.shutdown.load(Ordering::Relaxed) {
-            match device.read_timeout(&mut read_buf, 250) {
-                Ok(n) if n > 0 => {
-                    if let Ok(report) = HidInputReport::parse(&read_buf[..n]) {
-                        engine.handle_hid_report(report);
+            // For non-exact fallback candidates, verify we actually receive a 'P','D' packet
+            // within ~1.25s (firmware sends a heartbeat every 500ms) before locking onto it.
+            let mut verified = priority == 0;
+            if !verified {
+                for _ in 0..5 {
+                    if engine.shutdown.load(Ordering::Relaxed) {
+                        break;
+                    }
+                    match device.read_timeout(&mut read_buf, 250) {
+                        Ok(n) if n > 0 => {
+                            if let Ok(report) = HidInputReport::parse(&read_buf[..n]) {
+                                *engine.device_name.write() = label.clone();
+                                engine.hid_connected.store(true, Ordering::Relaxed);
+                                engine.handle_hid_report(report);
+                                verified = true;
+                                break;
+                            }
+                        }
+                        Ok(_) => {}
+                        Err(_) => break,
                     }
                 }
-                Ok(_) => {}
-                Err(_) => {
-                    engine.hid_connected.store(false, Ordering::Relaxed);
-                    *engine.device_name.write() = "Pro Micro Disconnected — Searching...".into();
-                    break;
+                if !verified {
+                    continue;
+                }
+            } else {
+                *engine.device_name.write() = label;
+                engine.hid_connected.store(true, Ordering::Relaxed);
+            }
+
+            connected_any = true;
+            while !engine.shutdown.load(Ordering::Relaxed) {
+                match device.read_timeout(&mut read_buf, 250) {
+                    Ok(n) if n > 0 => {
+                        if let Ok(report) = HidInputReport::parse(&read_buf[..n]) {
+                            engine.handle_hid_report(report);
+                        }
+                    }
+                    Ok(_) => {}
+                    Err(_) => {
+                        engine.hid_connected.store(false, Ordering::Relaxed);
+                        *engine.device_name.write() =
+                            "Pro Micro Disconnected — Searching...".into();
+                        break;
+                    }
                 }
             }
+            break;
+        }
+
+        if !connected_any {
+            engine.hid_connected.store(false, Ordering::Relaxed);
+            thread::sleep(Duration::from_millis(1200));
         }
     }
 }

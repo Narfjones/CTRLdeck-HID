@@ -32,15 +32,27 @@ pub const MAX_SLIDERS: usize = 6;
 pub const MAX_BUTTONS: usize = 12;
 pub const RAW_HID_REPORT_LEN: usize = 64;
 
-/// Default SparkFun / Arduino Pro Micro USB VIDs and Raw HID Usage Page.
-pub const DEFAULT_USAGE_PAGE: u16 = 0xFF00;
-pub const DEFAULT_USAGE: u16 = 0x01;
+/// Default NicoHood HID-Project RawHID Usage Page (`0xFFC0`) & Usage (`0x0C00`),
+/// plus legacy/custom vendor usage page (`0xFF00`).
+pub const DEFAULT_USAGE_PAGE: u16 = 0xFFC0;
+pub const DEFAULT_USAGE: u16 = 0x0C00;
+pub const ALT_USAGE_PAGE: u16 = 0xFF00;
 pub const KNOWN_PRO_MICRO_VIDS: &[u16] = &[
     0x1B4F, // SparkFun Pro Micro
     0x2341, // Arduino Leonardo / Micro
+    0x2A03, // Arduino.org Leonardo / Micro
     0x239A, // Adafruit ATmega32U4 boards
     0x16C0, // Generic V-USB / custom Raw HID
 ];
+
+/// Returns true if a HID interface's usage page can carry PulseDeck / NicoHood RawHID reports.
+#[inline]
+pub const fn is_raw_hid_usage_page(usage_page: u16) -> bool {
+    usage_page == DEFAULT_USAGE_PAGE
+        || usage_page == ALT_USAGE_PAGE
+        || usage_page >= 0xFF00
+        || usage_page == 0
+}
 
 /// Supported PulseDeck hardware configurations detected dynamically from HID reports.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -372,5 +384,15 @@ mod tests {
         assert_eq!(report, decoded);
         assert_eq!(decoded.detected_model(), DeviceModel::Model2x4);
         assert!(decoded.is_heartbeat());
+    }
+
+    #[test]
+    fn matches_nicohood_and_vendor_usage_pages() {
+        assert_eq!(DEFAULT_USAGE_PAGE, 0xFFC0);
+        assert_eq!(DEFAULT_USAGE, 0x0C00);
+        assert!(is_raw_hid_usage_page(0xFFC0));
+        assert!(is_raw_hid_usage_page(0xFF00));
+        assert!(is_raw_hid_usage_page(0x0000));
+        assert!(!is_raw_hid_usage_page(0x0001)); // Generic Desktop (Keyboard/Mouse)
     }
 }

@@ -46,6 +46,11 @@ const uint8_t SLIDER_PINS[6] = { A0, A1, A2, A3, A9, A10 };
 const uint8_t ROW_PINS[3] = { 6, 7, 8 };
 const uint8_t COL_PINS[4] = { 2, 3, 4, 5 };
 
+// Match Arduino Keypad library electrical scan direction:
+// 1 = COL2ROW (Cols driven LOW -> INPUT Hi-Z, Rows = INPUT_PULLUP) — matches legacy CTRLDeck Keypad sketches & diodes
+// 0 = ROW2COL (Rows driven LOW -> INPUT Hi-Z, Cols = INPUT_PULLUP)
+#define MATRIX_DIODE_COL2ROW 1
+
 // ===================== LOW-LATENCY TUNING =====================
 const uint16_t ADC_CHANGE_THRESHOLD  = 2;     // ~0.2% resolution, zero jitter
 const uint32_t MIN_TX_INTERVAL_US    = 1000;  // 1000 Hz USB HID interrupt ceiling
@@ -129,18 +134,36 @@ static void resolveHardwareModel() {
 
 static inline uint16_t scanButtonsRaw() {
   uint16_t mask = 0;
-  uint8_t idx = 0;
+#if MATRIX_DIODE_COL2ROW
+  // Same electrical direction as Arduino Keypad library (drives Col LOW, reads Row INPUT_PULLUP)
+  for (uint8_t c = 0; c < activeCols; c++) {
+    pinMode(COL_PINS[c], OUTPUT);
+    digitalWrite(COL_PINS[c], LOW);
+    delayMicroseconds(10);
+    for (uint8_t r = 0; r < activeRows; r++) {
+      uint8_t idx = (uint8_t)(r * activeCols + c);
+      if (idx < activeButtonCount && digitalRead(ROW_PINS[r]) == LOW) {
+        mask |= (uint16_t)(1U << idx);
+      }
+    }
+    digitalWrite(COL_PINS[c], HIGH);
+    pinMode(COL_PINS[c], INPUT); // Return to Hi-Z to avoid shorts if multiple keys are held
+  }
+#else
   for (uint8_t r = 0; r < activeRows; r++) {
+    pinMode(ROW_PINS[r], OUTPUT);
     digitalWrite(ROW_PINS[r], LOW);
-    delayMicroseconds(5);
+    delayMicroseconds(10);
     for (uint8_t c = 0; c < activeCols; c++) {
+      uint8_t idx = (uint8_t)(r * activeCols + c);
       if (idx < activeButtonCount && digitalRead(COL_PINS[c]) == LOW) {
         mask |= (uint16_t)(1U << idx);
       }
-      idx++;
     }
     digitalWrite(ROW_PINS[r], HIGH);
+    pinMode(ROW_PINS[r], INPUT);
   }
+#endif
   return mask;
 }
 
@@ -177,15 +200,24 @@ void setup() {
 
   resolveHardwareModel();
 
+#if MATRIX_DIODE_COL2ROW
   for (uint8_t r = 0; r < activeRows; r++) {
-    pinMode(ROW_PINS[r], OUTPUT);
-    digitalWrite(ROW_PINS[r], HIGH);
+    pinMode(ROW_PINS[r], INPUT_PULLUP);
+  }
+  for (uint8_t c = 0; c < activeCols; c++) {
+    pinMode(COL_PINS[c], INPUT);
+  }
+#else
+  for (uint8_t r = 0; r < activeRows; r++) {
+    pinMode(ROW_PINS[r], INPUT);
   }
   for (uint8_t c = 0; c < activeCols; c++) {
     pinMode(COL_PINS[c], INPUT_PULLUP);
   }
+#endif
 
   for (uint8_t i = 0; i < activeSliderCount; i++) {
+    pinMode(SLIDER_PINS[i], INPUT);
     uint16_t initial = readSliderFast(SLIDER_PINS[i]);
     sliderEma16[i] = initial << 4;
     lastSentAdc[i] = initial;
