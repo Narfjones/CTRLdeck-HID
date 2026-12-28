@@ -38,8 +38,7 @@ use windows::Win32::System::Com::{
     COINIT_MULTITHREADED, STGM_READ,
 };
 use windows::Win32::System::Threading::{
-    GetCurrentThread, OpenProcess, QueryFullProcessImageNameW, SetThreadPriority,
-    PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, THREAD_PRIORITY_HIGHEST,
+    OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
 };
 use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
 
@@ -483,8 +482,6 @@ fn run_wasapi_thread(
     init_tx: Sender<Result<(), String>>,
 ) {
     unsafe {
-        let _ = SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
-
         if let Err(e) = CoInitializeEx(None, COINIT_MULTITHREADED).ok() {
             let _ = init_tx.send(Err(format!("CoInitializeEx failed: {e}")));
             return;
@@ -510,28 +507,58 @@ fn run_wasapi_thread(
         let mut last_meter = Instant::now();
 
         loop {
-            match cmd_rx.recv_timeout(Duration::from_millis(33)) {
-                Ok(cmd) => {
-                    handle_cmd(&mut state, cmd, &mic_muted);
-                    while let Ok(next_cmd) = cmd_rx.try_recv() {
-                        handle_cmd(&mut state, next_cmd, &mic_muted);
+            match cmd_rx.recv_timeout(Duration::from_millis(50)) {
+                Ok(first_cmd) => {
+                    // Drain a bounded batch and coalesce redundant SetVolume updates so rapid
+                    // 1000Hz HID slider movement never floods Windows Audio Service (audiosrv).
+                    let mut batch = Vec::with_capacity(16);
+                    batch.push(first_cmd);
+                    for _ in 0..64 {
+                        match cmd_rx.try_recv() {
+                            Ok(next_cmd) => batch.push(next_cmd),
+                            Err(_) => break,
+                        }
+                    }
+
+                    let mut latest_volumes: Vec<(AudioTarget, f32, HashSet<String>)> = Vec::new();
+                    for cmd in batch {
+                        match cmd {
+                            AudioCmd::SetVolume {
+                                target,
+                                volume,
+                                explicit_apps,
+                            } => {
+                                if let Some(slot) =
+                                    latest_volumes.iter_mut().find(|(t, _, _)| *t == target)
+                                {
+                                    slot.1 = volume;
+                                    slot.2 = explicit_apps;
+                                } else {
+                                    latest_volumes.push((target, volume, explicit_apps));
+                                }
+                            }
+                            other => handle_cmd(&mut state, other, &mic_muted),
+                        }
+                    }
+                    for (target, volume, explicit_apps) in latest_volumes {
+                        state.set_volume(&target, volume, &explicit_apps);
                     }
                 }
                 Err(crossbeam_channel::RecvTimeoutError::Timeout) => {}
                 Err(crossbeam_channel::RecvTimeoutError::Disconnected) => break,
             }
 
-            if last_fg_check.elapsed() >= Duration::from_millis(150) {
+            if last_fg_check.elapsed() >= Duration::from_millis(250) {
                 state.refresh_foreground_app();
                 last_fg_check = Instant::now();
             }
 
-            if last_refresh.elapsed() >= Duration::from_millis(1500) {
+            if last_refresh.elapsed() >= Duration::from_millis(3000) {
                 state.refresh_sessions();
                 last_refresh = Instant::now();
             }
 
-            if last_meter.elapsed() >= Duration::from_millis(33) {
+            if last_meter.elapsed() >= Duration::from_millis(66) {
                 let (snap, mic) = state.snapshot();
                 *cached_sessions.write() = snap;
                 mic_muted.store(mic, Ordering::Relaxed);

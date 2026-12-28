@@ -59,11 +59,15 @@ export const App: React.FC = () => {
     };
   }, []);
 
-  // Poll 30fps UI snapshot (decoupled from 1000Hz HID hot path) & sync dynamically auto-detected models!
+  // Poll UI snapshot sequentially (decoupled from HID hot path) & sync dynamically auto-detected models!
   useEffect(() => {
-    const id = window.setInterval(async () => {
+    let cancelled = false;
+    let timerId: number | undefined;
+
+    const poll = async () => {
       try {
         const snap = await backend.getSnapshot();
+        if (cancelled) return;
         setSnapshot(snap);
         setConfig((prev) => {
           const profileChanged =
@@ -94,9 +98,18 @@ export const App: React.FC = () => {
         });
       } catch {
         // ignore transient poll errors
+      } finally {
+        if (!cancelled) {
+          timerId = window.setTimeout(poll, 50);
+        }
       }
-    }, 33);
-    return () => window.clearInterval(id);
+    };
+
+    timerId = window.setTimeout(poll, 50);
+    return () => {
+      cancelled = true;
+      if (timerId !== undefined) window.clearTimeout(timerId);
+    };
   }, []);
 
   // Clamp inspector selection whenever a dynamically connected model has fewer sliders/buttons

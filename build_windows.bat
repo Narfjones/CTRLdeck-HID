@@ -39,7 +39,7 @@ if errorlevel 1 (
 echo.
 echo ============================================================
 echo   BUILD COMPLETE!
-echo   Installer: src-tauri\target\release\bundle\msi\
-echo   Portable : src-tauri\target\release\CTRLdeck.exe
+echo   Installer: src-tauri\target\release\bundle\nsis\
+echo   Portable : src-tauri\target\release\pulsedeck-app.exe
 echo ============================================================
 pause

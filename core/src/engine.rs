@@ -344,15 +344,15 @@ impl PulseDeckEngine {
             *self.detected_model.write() = detected;
         }
 
-        let cfg = self.config.read().clone();
-        let explicit_apps = self.explicit_apps_cache.read().clone();
-        let profile = cfg.active_profile();
-        let active_sliders = (cfg.hardware.slider_count as usize).min(MAX_SLIDERS);
-        let active_buttons = (cfg.hardware.button_count as usize).min(MAX_BUTTONS);
-
-        // 1. Sliders -> DSP -> Cached OS Audio Backend
-        let mut newly_pressed_buttons: Vec<usize> = Vec::new();
+        // 1. Sliders -> DSP -> Cached OS Audio Backend (borrow guards — zero AppConfig clone on hot path)
+        let mut newly_pressed_buttons: Vec<(usize, String, crate::config::MacroAction)> = Vec::new();
         {
+            let cfg = self.config.read();
+            let explicit_apps = self.explicit_apps_cache.read();
+            let profile = cfg.active_profile();
+            let active_sliders = (cfg.hardware.slider_count as usize).min(MAX_SLIDERS);
+            let active_buttons = (cfg.hardware.button_count as usize).min(MAX_BUTTONS);
+
             let mut hot = self.hot.lock();
 
             for i in 0..active_sliders {
@@ -373,30 +373,34 @@ impl PulseDeckEngine {
             if rising != 0 {
                 for b in 0..active_buttons {
                     if (rising & (1u16 << b)) != 0 {
-                        newly_pressed_buttons.push(b);
+                        if let Some(btn_cfg) = profile.buttons.get(b) {
+                            newly_pressed_buttons.push((
+                                b,
+                                btn_cfg.label.clone(),
+                                btn_cfg.action.clone(),
+                            ));
+                        }
                     }
                 }
             }
         }
 
-        // 3. Dispatch rising-edge macros
-        for b in newly_pressed_buttons {
-            if let Some(btn_cfg) = profile.buttons.get(b) {
-                let macro_t0 = Instant::now();
-                let (effect, summary) = execute_macro_action(&btn_cfg.action);
-                self.apply_internal_macro_effect(effect);
-                let elapsed_us = macro_t0.elapsed().as_micros() as u64;
-                let mut hot = self.hot.lock();
-                hot.recent_macros.push_front(MacroExecutionEvent {
-                    button_index: b,
-                    label: btn_cfg.label.clone(),
-                    summary,
-                    latency_us: elapsed_us,
-                    timestamp_ms: now_ms(),
-                });
-                if hot.recent_macros.len() > 20 {
-                    hot.recent_macros.pop_back();
-                }
+        // 3. Dispatch rising-edge macros (after releasing config & hot locks)
+        for (b, label, action) in newly_pressed_buttons {
+            let macro_t0 = Instant::now();
+            let (effect, summary) = execute_macro_action(&action);
+            self.apply_internal_macro_effect(effect);
+            let elapsed_us = macro_t0.elapsed().as_micros() as u64;
+            let mut hot = self.hot.lock();
+            hot.recent_macros.push_front(MacroExecutionEvent {
+                button_index: b,
+                label,
+                summary,
+                latency_us: elapsed_us,
+                timestamp_ms: now_ms(),
+            });
+            if hot.recent_macros.len() > 20 {
+                hot.recent_macros.pop_back();
             }
         }
 
@@ -556,16 +560,6 @@ fn collect_explicit_apps(cfg: &AppConfig) -> HashSet<String> {
 
 #[cfg(feature = "real-hid")]
 fn run_hid_loop(engine: Arc<PulseDeckEngine>) {
-    #[cfg(target_os = "windows")]
-    unsafe {
-        use windows::Win32::System::Threading::{
-            GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_HIGHEST,
-        };
-        if engine.config.read().hardware.high_priority_thread {
-            let _ = SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
-        }
-    }
-
     let mut read_buf = [0u8; 65];
 
     while !engine.shutdown.load(Ordering::Relaxed) {
@@ -651,6 +645,7 @@ fn run_hid_loop(engine: Arc<PulseDeckEngine>) {
                     if engine.shutdown.load(Ordering::Relaxed) {
                         break;
                     }
+                    let t_read = Instant::now();
                     match device.read_timeout(&mut read_buf, 250) {
                         Ok(n) if n > 0 => {
                             if let Ok(report) = HidInputReport::parse(&read_buf[..n]) {
@@ -661,7 +656,11 @@ fn run_hid_loop(engine: Arc<PulseDeckEngine>) {
                                 break;
                             }
                         }
-                        Ok(_) => {}
+                        Ok(_) => {
+                            if t_read.elapsed() < Duration::from_millis(5) {
+                                thread::sleep(Duration::from_millis(10));
+                            }
+                        }
                         Err(_) => break,
                     }
                 }
@@ -675,13 +674,19 @@ fn run_hid_loop(engine: Arc<PulseDeckEngine>) {
 
             connected_any = true;
             while !engine.shutdown.load(Ordering::Relaxed) {
+                let t_read = Instant::now();
                 match device.read_timeout(&mut read_buf, 250) {
                     Ok(n) if n > 0 => {
                         if let Ok(report) = HidInputReport::parse(&read_buf[..n]) {
                             engine.handle_hid_report(report);
                         }
                     }
-                    Ok(_) => {}
+                    Ok(_) => {
+                        // Guard against Windows HID drivers or USB ZLPs returning Ok(0) immediately
+                        if t_read.elapsed() < Duration::from_millis(5) {
+                            thread::sleep(Duration::from_millis(2));
+                        }
+                    }
                     Err(_) => {
                         engine.hid_connected.store(false, Ordering::Relaxed);
                         *engine.device_name.write() =

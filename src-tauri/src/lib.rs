@@ -12,17 +12,20 @@ struct AppState {
 }
 
 #[tauri::command]
-fn get_config(state: State<'_, AppState>) -> AppConfig {
-    state.engine.get_config()
+async fn get_config(state: State<'_, AppState>) -> Result<AppConfig, String> {
+    Ok(state.engine.get_config())
 }
 
 #[tauri::command]
-fn update_config(state: State<'_, AppState>, config: AppConfig) -> Result<AppConfig, String> {
+async fn update_config(
+    state: State<'_, AppState>,
+    config: AppConfig,
+) -> Result<AppConfig, String> {
     state.engine.update_config(config)
 }
 
 #[tauri::command]
-fn set_active_profile(
+async fn set_active_profile(
     state: State<'_, AppState>,
     profile_id: String,
 ) -> Result<AppConfig, String> {
@@ -30,7 +33,7 @@ fn set_active_profile(
 }
 
 #[tauri::command]
-fn toggle_slider_mute(
+async fn toggle_slider_mute(
     state: State<'_, AppState>,
     slider_index: usize,
 ) -> Result<AppConfig, String> {
@@ -38,28 +41,41 @@ fn toggle_slider_mute(
 }
 
 #[tauri::command]
-fn get_snapshot(state: State<'_, AppState>) -> RuntimeSnapshot {
-    state.engine.snapshot()
+async fn get_snapshot(state: State<'_, AppState>) -> Result<RuntimeSnapshot, String> {
+    Ok(state.engine.snapshot())
 }
 
 #[tauri::command]
-fn refresh_sessions(state: State<'_, AppState>) -> Vec<AudioSessionInfo> {
-    state.engine.refresh_audio_sessions()
+async fn refresh_sessions(state: State<'_, AppState>) -> Result<Vec<AudioSessionInfo>, String> {
+    Ok(state.engine.refresh_audio_sessions())
 }
 
 #[tauri::command]
-fn simulate_connect_model(state: State<'_, AppState>, model: DeviceModel) -> AppConfig {
-    state.engine.simulate_connect_model(model)
+async fn simulate_connect_model(
+    state: State<'_, AppState>,
+    model: DeviceModel,
+) -> Result<AppConfig, String> {
+    Ok(state.engine.simulate_connect_model(model))
 }
 
 #[tauri::command]
-fn simulate_slider_move(state: State<'_, AppState>, slider_index: usize, value_01: f32) {
+async fn simulate_slider_move(
+    state: State<'_, AppState>,
+    slider_index: usize,
+    value_01: f32,
+) -> Result<(), String> {
     state.engine.simulate_slider_move(slider_index, value_01);
+    Ok(())
 }
 
 #[tauri::command]
-fn trigger_button(state: State<'_, AppState>, button_index: usize, pressed: bool) {
+async fn trigger_button(
+    state: State<'_, AppState>,
+    button_index: usize,
+    pressed: bool,
+) -> Result<(), String> {
     state.engine.trigger_button(button_index, pressed);
+    Ok(())
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]

@@ -142,9 +142,12 @@ fn launch_app(path: &str, args: &[String]) {
     }
     #[cfg(target_os = "windows")]
     {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
         if path.contains("://") {
             let _ = Command::new("cmd")
                 .args(["/C", "start", "", path])
+                .creation_flags(CREATE_NO_WINDOW)
                 .spawn();
         } else {
             let _ = Command::new(path).args(args).spawn();
@@ -167,7 +170,12 @@ fn run_shell_command(command: &str) {
     }
     #[cfg(target_os = "windows")]
     {
-        let _ = Command::new("cmd").args(["/C", command]).spawn();
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        let _ = Command::new("cmd")
+            .args(["/C", command])
+            .creation_flags(CREATE_NO_WINDOW)
+            .spawn();
     }
     #[cfg(target_os = "macos")]
     {
