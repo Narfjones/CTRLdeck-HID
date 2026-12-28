@@ -99,7 +99,7 @@ const FaderUnit: React.FC<FaderUnitProps> = ({
     const el = trackRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
-    const pad = 11;
+    const pad = 10;
     const usable = Math.max(1, rect.height - pad * 2);
     const ratioFromTop = (clientY - rect.top - pad) / usable;
     const desiredPos01 = Math.max(0, Math.min(1, 1 - ratioFromTop));
@@ -198,7 +198,12 @@ const FaderUnit: React.FC<FaderUnitProps> = ({
   };
 
   const pct = Math.round(volume01 * 100);
-  const visualPosPct = (channel.dsp.inverted ? 1 - raw01 : raw01) * 100;
+  const pos01 = Math.max(
+    0,
+    Math.min(1, channel.dsp.inverted ? 1 - raw01 : raw01)
+  );
+  const capBottom = `calc(10px + (100% - 20px) * ${pos01})`;
+  const fillHeight = pos01 <= 0.002 ? "0px" : capBottom;
   const vuPct = Math.round(Math.max(0, Math.min(1, peak01)) * 100);
 
   return (
@@ -237,14 +242,14 @@ const FaderUnit: React.FC<FaderUnitProps> = ({
           <div className="fader-slot">
             <div
               className="fader-slot-fill"
-              style={{ height: `${pct}%` }}
+              style={{ height: fillHeight }}
             />
           </div>
 
           <div
             className="fader-cap"
             style={{
-              bottom: `calc(${visualPosPct}% * 0.88 + 11px)`,
+              bottom: capBottom,
             }}
           >
             <span className="fader-cap-slit" />

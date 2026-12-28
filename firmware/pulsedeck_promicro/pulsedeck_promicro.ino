@@ -5,9 +5,9 @@
  * Library Req. : HID-Project by NicoHood (install via Arduino Library Manager)
  *
  * Pinout — 100% Drop-In Compatible with Existing CTRLDeck-6x4 & CTRLDeck-12x4 Hardware!
- *   Sliders (up to 6): A0, A1, A2, A3, A9 (D9), A10 (D10)
- *                      (Matches CTRLDeck-6x4 & CTRLDeck-12x4 on A0-A3; adds 5 & 6 on A9/A10!)
- *   Macro Matrix     : Rows = D6, D7, D8  |  Cols = D2, D3, D4, D5
+ *   Sliders (up to 6): A0, A1, A2, A3, A7 (D6), A10 (D10)
+ *                      (Matches CTRLDeck-6x4 & CTRLDeck-12x4 on A0-A3; adds 5 & 6 on A7/A10!)
+ *   Macro Matrix     : Rows = D9, D8, D7 (top -> middle -> bottom)  |  Cols = D2, D3, D4, D5
  *                      (Matches CTRLDeck-6x4 cols {2,3} & CTRLDeck-12x4 cols {2,3,4,5}!)
  *                      Note: Older CTRLDeck-6x2 used Rows {10, 9, 8} — swap ROW_PINS below if needed.
  *   Optional ID Pins : D14 (ID0), D15 (ID1) — pull to GND for universal 1-firmware auto-ID
@@ -23,10 +23,10 @@
 #include <HID-Project.h>
 
 // ===================== MODEL SELECTION =====================
-#define MODEL_2X4  1   // 2 Sliders,  4 Macro Keys (2x2 matrix: Rows D6-D7, Cols D2-D3)
-#define MODEL_4X6  2   // 4 Sliders,  6 Macro Keys (3x2 matrix: Rows D6-D8, Cols D2-D3) — CTRLDeck-6x4
-#define MODEL_4X12 3   // 4 Sliders, 12 Macro Keys (3x4 matrix: Rows D6-D8, Cols D2-D5) — CTRLDeck-12x4
-#define MODEL_6X12 4   // 6 Sliders, 12 Macro Keys (3x4 matrix: Rows D6-D8, Cols D2-D5, Sliders A0-A3,A9,A10)
+#define MODEL_2X4  1   // 2 Sliders,  4 Macro Keys (2x2 matrix: Rows D9-D8, Cols D2-D3)
+#define MODEL_4X6  2   // 4 Sliders,  6 Macro Keys (3x2 matrix: Rows D9-D7, Cols D2-D3) — CTRLDeck-6x4
+#define MODEL_4X12 3   // 4 Sliders, 12 Macro Keys (3x4 matrix: Rows D9-D7, Cols D2-D5) — CTRLDeck-12x4
+#define MODEL_6X12 4   // 6 Sliders, 12 Macro Keys (3x4 matrix: Rows D9-D7, Cols D2-D5, Sliders A0-A3,A7,A10)
 
 // Option A: Select your build model at compile time
 #define DEVICE_MODEL MODEL_4X12
@@ -39,11 +39,11 @@ const uint8_t ID_PIN_0 = 14;
 const uint8_t ID_PIN_1 = 15;
 
 // ===================== REAL CTRLDECK PINOUT =====================
-// A9 = D9, A10 = D10 on Pro Micro ATmega32U4 (zero conflict with matrix pins D2-D8!)
-const uint8_t SLIDER_PINS[6] = { A0, A1, A2, A3, A9, A10 };
+// A7 = D6, A10 = D10 on Pro Micro ATmega32U4 (zero conflict with matrix pins D2-D5 & D7-D9!)
+const uint8_t SLIDER_PINS[6] = { A0, A1, A2, A3, A7, A10 };
 
-// Exact match for CTRLDeck-6x4 (Rows 6,7,8 x Cols 2,3) and CTRLDeck-12x4 (Rows 6,7,8 x Cols 2,3,4,5)
-const uint8_t ROW_PINS[3] = { 6, 7, 8 };
+// Top -> Middle -> Bottom rows = D9, D8, D7; Left -> Right cols = D2, D3, D4, D5
+const uint8_t ROW_PINS[3] = { 9, 8, 7 };
 const uint8_t COL_PINS[4] = { 2, 3, 4, 5 };
 
 // Match Arduino Keypad library electrical scan direction:
