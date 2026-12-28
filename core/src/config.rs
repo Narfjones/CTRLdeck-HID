@@ -208,7 +208,7 @@ impl Default for AppConfig {
         let streaming = default_streaming_profile();
         let studio = default_studio_profile();
         Self {
-            version: 2,
+            version: 3,
             theme: ThemePreset::Logitech,
             start_minimized: false,
             launch_on_startup: false,
@@ -252,6 +252,8 @@ impl AppConfig {
         let default_sliders = default_gaming_profile().sliders;
         let default_buttons = default_gaming_profile().buttons;
 
+        let migrate_to_v3 = self.version < 3;
+
         for profile in &mut self.profiles {
             while profile.sliders.len() < MAX_SLIDERS {
                 let idx = profile.sliders.len();
@@ -267,6 +269,12 @@ impl AppConfig {
                 });
                 profile.sliders.push(fallback);
             }
+            for slider in &mut profile.sliders {
+                slider.dsp.curve = ResponseCurve::StudioTaper;
+                if migrate_to_v3 {
+                    slider.dsp.inverted = true;
+                }
+            }
             while profile.buttons.len() < MAX_BUTTONS {
                 let idx = profile.buttons.len();
                 let fallback = default_buttons.get(idx).cloned().unwrap_or_else(|| {
@@ -281,6 +289,9 @@ impl AppConfig {
                 });
                 profile.buttons.push(fallback);
             }
+        }
+        if migrate_to_v3 {
+            self.version = 3;
         }
         if !self.profiles.iter().any(|p| p.id == self.active_profile_id) {
             self.active_profile_id = self.profiles[0].id.clone();
@@ -298,7 +309,11 @@ impl AppConfig {
     pub fn load_or_default(path: &Path) -> Self {
         if let Ok(raw) = fs::read_to_string(path) {
             if let Ok(mut cfg) = serde_json::from_str::<AppConfig>(&raw) {
+                let was_old = cfg.version < 3;
                 cfg.normalize();
+                if was_old {
+                    let _ = cfg.save(path);
+                }
                 return cfg;
             }
         }
@@ -321,18 +336,14 @@ fn default_gaming_profile() -> Profile {
     Profile {
         id: "gaming".into(),
         name: "Gaming".into(),
-        description: "Low-latency master, voice, browser, music, game, and active-app separation"
-            .into(),
+        description: "Master, voice, music, and game volume faders".into(),
         sliders: vec![
             SliderChannelConfig {
                 index: 0,
                 label: "MASTER".into(),
                 accent_hex: "#00B8FC".into(),
                 targets: vec![AudioTarget::Master],
-                dsp: SliderDspConfig {
-                    curve: ResponseCurve::StudioTaper,
-                    ..Default::default()
-                },
+                dsp: SliderDspConfig::default(),
                 muted: false,
             },
             SliderChannelConfig {
@@ -354,10 +365,7 @@ fn default_gaming_profile() -> Profile {
                     process_name: "spotify.exe".into(),
                     display_name: "Spotify".into(),
                 }],
-                dsp: SliderDspConfig {
-                    curve: ResponseCurve::Logarithmic,
-                    ..Default::default()
-                },
+                dsp: SliderDspConfig::default(),
                 muted: false,
             },
             SliderChannelConfig {

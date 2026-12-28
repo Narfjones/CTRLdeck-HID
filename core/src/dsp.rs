@@ -42,7 +42,7 @@ impl Default for SliderDspConfig {
     fn default() -> Self {
         Self {
             curve: ResponseCurve::StudioTaper,
-            inverted: false,
+            inverted: true,
             min_trim: 0.015,
             max_trim: 0.985,
             deadband: 0.0025,

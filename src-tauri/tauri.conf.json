@@ -12,13 +12,13 @@
   "app": {
     "windows": [
       {
-        "title": "CTRLdeck — Hardware Audio & Macro Control",
-        "width": 1360,
-        "height": 840,
-        "minWidth": 1020,
-        "minHeight": 680,
+        "title": "CTRLdeck",
+        "width": 1240,
+        "height": 760,
+        "minWidth": 960,
+        "minHeight": 640,
         "resizable": true,
-        "backgroundColor": "#0B0D11"
+        "backgroundColor": "#0F1115"
       }
     ],
     "security": {

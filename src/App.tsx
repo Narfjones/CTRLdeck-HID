@@ -1,25 +1,13 @@
 import React, { useCallback, useEffect, useState } from "react";
-import {
-  Activity,
-  Cpu,
-  Mic,
-  MicOff,
-  Plus,
-  Sliders,
-  Volume2,
-} from "lucide-react";
+import { Mic, MicOff, Plus } from "lucide-react";
 import { backend, createDefaultConfig } from "./bridge";
-import { AudioMixerView } from "./components/AudioMixerView";
 import { DeckVisualizer, type SelectedItem } from "./components/DeckVisualizer";
-import { HardwareView } from "./components/HardwareView";
 import { MacroInspector } from "./components/MacroInspector";
 import { SliderInspector } from "./components/SliderInspector";
 import {
   DEVICE_MODEL_SPECS,
   type AppConfig,
   type AudioTarget,
-  type DeviceModel,
-  type HardwareConfig,
   type MacroButtonConfig,
   type Profile,
   type RuntimeSnapshot,
@@ -27,20 +15,15 @@ import {
   type ThemePreset,
 } from "./types";
 
-type ActiveTab = "deck" | "mixer" | "hardware";
-
 const THEME_OPTIONS: Array<{ id: ThemePreset; title: string; hex: string }> = [
-  { id: "logitech", title: "Logitech G Cyan", hex: "#00B8FC" },
-  { id: "razer", title: "Razer Venom Green", hex: "#44D62C" },
-  { id: "redragon", title: "Redragon Crimson", hex: "#E62429" },
+  { id: "logitech", title: "Slate Blue", hex: "#5B9BD5" },
+  { id: "razer", title: "Sage Green", hex: "#4CAF6E" },
+  { id: "redragon", title: "Crimson", hex: "#D64545" },
 ];
-
-const MODEL_OPTIONS: DeviceModel[] = ["2x4", "4x6", "4x12", "6x12"];
 
 export const App: React.FC = () => {
   const [config, setConfig] = useState<AppConfig>(createDefaultConfig);
   const [snapshot, setSnapshot] = useState<RuntimeSnapshot | null>(null);
-  const [activeTab, setActiveTab] = useState<ActiveTab>("deck");
   const [selected, setSelected] = useState<SelectedItem>({
     kind: "slider",
     index: 0,
@@ -59,7 +42,7 @@ export const App: React.FC = () => {
     };
   }, []);
 
-  // Poll UI snapshot sequentially (decoupled from HID hot path) & sync dynamically auto-detected models!
+  // Poll UI snapshot sequentially so IPC calls never pile up
   useEffect(() => {
     let cancelled = false;
     let timerId: number | undefined;
@@ -112,7 +95,6 @@ export const App: React.FC = () => {
     };
   }, []);
 
-  // Clamp inspector selection whenever a dynamically connected model has fewer sliders/buttons
   useEffect(() => {
     setSelected((sel) => {
       if (sel.kind === "slider" && sel.index >= config.hardware.slider_count) {
@@ -152,8 +134,8 @@ export const App: React.FC = () => {
     const idx = config.profiles.length + 1;
     const clone: Profile = structuredClone(activeProfile);
     clone.id = `profile-${Date.now()}`;
-    clone.name = `Custom ${idx}`;
-    clone.description = "Custom slider & macro configuration";
+    clone.name = `Profile ${idx}`;
+    clone.description = "Custom fader and key layout";
     void persistConfig({
       ...config,
       active_profile_id: clone.id,
@@ -183,95 +165,49 @@ export const App: React.FC = () => {
     void persistConfig({ ...config, profiles });
   };
 
-  const handleUpdateHardware = (hardware: HardwareConfig) => {
-    // Apply noise reduction preset across active profile sliders when changed
-    let profiles = config.profiles;
-    if (hardware.noise_reduction !== config.hardware.noise_reduction) {
-      const deadband =
-        hardware.noise_reduction === "low"
-          ? 0.0015
-          : hardware.noise_reduction === "high"
-            ? 0.008
-            : 0.0025;
-      const smoothing_alpha = hardware.noise_reduction === "high" ? 0.55 : 1.0;
-      profiles = config.profiles.map((p) => ({
-        ...p,
-        sliders: p.sliders.map((s) => ({
-          ...s,
-          dsp: { ...s.dsp, deadband, smoothing_alpha },
-        })),
-      }));
-    }
-    void persistConfig({ ...config, hardware, profiles });
+  const handleToggleMute = async (sliderIndex: number) => {
+    const updated = await backend.toggleSliderMute(sliderIndex);
+    setConfig(updated);
   };
 
-  const handleSimulateHotPlug = useCallback(async (model: DeviceModel) => {
-    const updated = await backend.simulateConnectModel(model);
-    setConfig(updated);
-  }, []);
+  const handleDragSlider = (sliderIndex: number, raw01: number) => {
+    void backend.simulateSliderMove(sliderIndex, raw01);
+  };
 
-  const handleDragSlider = useCallback((index: number, raw01: number) => {
-    void backend.simulateSliderMove(index, raw01);
-  }, []);
+  const handleTriggerButton = (buttonIndex: number, pressed: boolean) => {
+    void backend.triggerButton(buttonIndex, pressed);
+  };
 
-  const handleToggleMute = useCallback(async (index: number) => {
-    const updated = await backend.toggleSliderMute(index);
-    setConfig(updated);
-  }, []);
-
-  const handleTriggerButton = useCallback((index: number, pressed: boolean) => {
-    void backend.triggerButton(index, pressed);
-  }, []);
-
-  const handleQuickAssignSliderTarget = useCallback(
-    (sliderIndex: number, target: AudioTarget) => {
-      const ch = activeProfile.sliders[sliderIndex];
-      if (!ch) return;
-      const autoLabel =
-        target.kind === "master"
-          ? "MASTER"
-          : target.kind === "microphone"
-            ? "MIC"
-            : target.kind === "current_app"
-              ? "ACTIVE"
-              : target.kind === "system_sounds"
-                ? "SYSTEM"
-                : target.kind === "unmapped_apps"
-                  ? "OTHER"
-                  : target.kind === "device"
-                    ? target.device_name.slice(0, 16).toUpperCase()
-                    : target.display_name.slice(0, 16).toUpperCase();
-      handleUpdateSlider({
-        ...ch,
-        label: autoLabel,
-        targets: [target],
-      });
-    },
-    [activeProfile, handleUpdateSlider]
-  );
-
-  const handleAssignFromMixer = (sliderIndex: number, target: AudioTarget) => {
+  const handleQuickAssignSliderTarget = (
+    sliderIndex: number,
+    target: AudioTarget
+  ) => {
     const ch = activeProfile.sliders[sliderIndex];
     if (!ch) return;
-    const keyOf = (t: AudioTarget) =>
-      t.kind === "app"
-        ? `app:${t.process_name.toLowerCase()}`
-        : t.kind === "device"
-          ? `device:${t.device_name.toLowerCase()}`
-          : t.kind;
-    const targetKey = keyOf(target);
-    const exists = ch.targets.some((t) => keyOf(t) === targetKey);
-    const nextTargets = exists
-      ? ch.targets.filter((t) => keyOf(t) !== targetKey)
-      : [...ch.targets, target];
-    handleUpdateSlider({ ...ch, targets: nextTargets });
+    const labelFor = (t: AudioTarget): string => {
+      switch (t.kind) {
+        case "master":
+          return "Master";
+        case "microphone":
+          return "Mic";
+        case "system_sounds":
+          return "System";
+        case "unmapped_apps":
+          return "Other Apps";
+        case "current_app":
+          return "Active App";
+        case "device":
+          return t.device_name.slice(0, 14);
+        case "app":
+          return t.display_name.slice(0, 14);
+      }
+    };
+    handleUpdateSlider({
+      ...ch,
+      label: labelFor(target),
+      targets: [target],
+    });
   };
-
-  const latencyMs = snapshot
-    ? (snapshot.status.last_latency_us / 1000).toFixed(2)
-    : "0.14";
-
-  const latestMacro = snapshot?.recent_macros[0];
 
   const safeSlider =
     activeProfile.sliders[
@@ -282,93 +218,43 @@ export const App: React.FC = () => {
       Math.min(selected.index, activeProfile.buttons.length - 1)
     ];
 
+  const isConnected = Boolean(snapshot?.status.connected);
+
   return (
     <div className="app-shell">
       <header className="topbar">
         <div className="topbar-left">
           <div className="brand">
             <div className="brand-mark" aria-hidden="true">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-                <rect x="2" y="3" width="3.8" height="18" rx="1" fill="currentColor" />
-                <rect x="7.4" y="10" width="3.8" height="11" rx="1" fill="currentColor" opacity="0.45" />
-                <rect x="12.8" y="12" width="3.8" height="9" rx="1" fill="currentColor" />
-                <rect x="18.2" y="7" width="3.8" height="14" rx="1" fill="currentColor" opacity="0.45" />
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                <rect x="2" y="4" width="3.5" height="16" rx="1" fill="currentColor" />
+                <rect x="7.5" y="10" width="3.5" height="10" rx="1" fill="currentColor" opacity="0.5" />
+                <rect x="13" y="12" width="3.5" height="8" rx="1" fill="currentColor" />
+                <rect x="18.5" y="7" width="3.5" height="13" rx="1" fill="currentColor" opacity="0.5" />
               </svg>
             </div>
             <h1 className="brand-title">CTRLdeck</h1>
           </div>
 
-          <nav className="nav-tabs" aria-label="Primary sections">
-            <button
-              type="button"
-              className={`nav-tab ${activeTab === "deck" ? "active" : ""}`}
-              onClick={() => setActiveTab("deck")}
-            >
-              <Sliders size={13} /> Deck Studio
-            </button>
-            <button
-              type="button"
-              className={`nav-tab ${activeTab === "mixer" ? "active" : ""}`}
-              onClick={() => setActiveTab("mixer")}
-            >
-              <Volume2 size={13} /> Audio Mixer
-            </button>
-            <button
-              type="button"
-              className={`nav-tab ${activeTab === "hardware" ? "active" : ""}`}
-              onClick={() => setActiveTab("hardware")}
-            >
-              <Cpu size={13} /> Hardware &amp; Firmware
-            </button>
-          </nav>
+          <div
+            className={`connection-status ${isConnected ? "connected" : ""}`}
+            title={isConnected ? "Controller connected" : "Waiting for controller"}
+          >
+            <span className="connection-dot" />
+            <span>{isConnected ? "Connected" : "Disconnected"}</span>
+          </div>
         </div>
 
         <div className="topbar-right">
-          <div
-            className="telemetry-strip"
-            title="Measured HID-to-Audio pipeline latency"
-          >
-            <div className="telemetry-item">
-              <span
-                className={`status-dot ${
-                  snapshot?.status.connected ? "" : "sim"
-                }`}
-              />
-              <span>
-                {snapshot?.status.connected ? "HID LIVE" : "SIM"} ·{" "}
-                <strong style={{ color: "var(--accent)" }}>
-                  {config.hardware.model}
-                </strong>
-              </span>
+          {snapshot && (
+            <div
+              className={`mic-indicator ${snapshot.status.mic_muted ? "muted" : ""}`}
+              title={snapshot.status.mic_muted ? "Microphone is muted" : "Microphone is live"}
+            >
+              {snapshot.status.mic_muted ? <MicOff size={13} /> : <Mic size={13} />}
+              <span>{snapshot.status.mic_muted ? "Mic muted" : "Mic live"}</span>
             </div>
-            <div className="telemetry-item">
-              <Activity size={12} color="var(--accent)" />
-              <span className="telemetry-value accent">{latencyMs} ms</span>
-            </div>
-            <div className="telemetry-item">
-              <span>USB</span>
-              <span className="telemetry-value">
-                {snapshot?.status.hid_rate_hz ?? 1000} Hz
-              </span>
-            </div>
-            <div className="telemetry-item">
-              {snapshot?.status.mic_muted ? (
-                <MicOff size={12} color="var(--danger)" />
-              ) : (
-                <Mic size={12} color="var(--success)" />
-              )}
-              <span
-                className="telemetry-value"
-                style={{
-                  color: snapshot?.status.mic_muted
-                    ? "var(--danger)"
-                    : "var(--text-primary)",
-                }}
-              >
-                {snapshot?.status.mic_muted ? "MIC MUTED" : "MIC ON"}
-              </span>
-            </div>
-          </div>
+          )}
 
           <div className="profile-bar">
             <select
@@ -379,7 +265,7 @@ export const App: React.FC = () => {
             >
               {config.profiles.map((p) => (
                 <option key={p.id} value={p.id}>
-                  Profile: {p.name}
+                  {p.name}
                 </option>
               ))}
             </select>
@@ -387,14 +273,14 @@ export const App: React.FC = () => {
               type="button"
               className="btn btn-icon"
               onClick={handleCreateProfile}
-              title="Duplicate current profile"
+              title="New profile"
               aria-label="New profile"
             >
-              <Plus size={13} />
+              <Plus size={14} />
             </button>
           </div>
 
-          <div className="theme-switcher" role="group" aria-label="Theme preset">
+          <div className="theme-switcher" role="group" aria-label="Accent theme">
             {THEME_OPTIONS.map((t) => (
               <button
                 key={t.id}
@@ -412,34 +298,13 @@ export const App: React.FC = () => {
       </header>
 
       <main className="workspace-body">
-        {activeTab === "deck" && snapshot && (
+        {snapshot && (
           <>
             <div className="studio-stage">
               <div className="stage-header">
                 <div className="stage-title-group">
-                  <h2>{activeProfile.name} Layout</h2>
-                  <p>{activeProfile.description}</p>
-                </div>
-                <div className="stage-quick-actions">
-                  <span
-                    className="mono"
-                    style={{ fontSize: 10.5, color: "var(--text-muted)" }}
-                  >
-                    AUTO-DETECT SKU:
-                  </span>
-                  <div className="segmented" style={{ width: 224 }}>
-                    {MODEL_OPTIONS.map((m) => (
-                      <button
-                        key={m}
-                        type="button"
-                        className={config.hardware.model === m ? "active" : ""}
-                        onClick={() => void handleSimulateHotPlug(m)}
-                        title={`Simulate connecting PulseDeck ${m} hardware`}
-                      >
-                        {m}
-                      </button>
-                    ))}
-                  </div>
+                  <h2>{activeProfile.name}</h2>
+                  <p>Select a fader or key to customize</p>
                 </div>
               </div>
 
@@ -456,34 +321,6 @@ export const App: React.FC = () => {
                 onToggleMute={(idx) => void handleToggleMute(idx)}
                 onTriggerButton={handleTriggerButton}
               />
-
-              <div className="activity-strip">
-                <div className="activity-feed">
-                  <span className="activity-badge">LAST EVENT</span>
-                  {latestMacro ? (
-                    <>
-                      <strong style={{ color: "var(--text-primary)" }}>
-                        [{latestMacro.label}]
-                      </strong>
-                      <span>{latestMacro.summary}</span>
-                      <span style={{ color: "var(--accent)" }}>
-                        · {(latestMacro.latency_us / 1000).toFixed(2)} ms
-                      </span>
-                    </>
-                  ) : (
-                    <span>
-                      Drag any fader, double-click a macro keycap, or switch
-                      between 2x4 / 4x6 / 4x12 / 6x12 models above.
-                    </span>
-                  )}
-                </div>
-                <div
-                  className="mono"
-                  style={{ fontSize: 11, color: "var(--text-muted)" }}
-                >
-                  PKTS RX: {snapshot.status.packets_received}
-                </div>
-              </div>
             </div>
 
             {selected.kind === "slider" ? (
@@ -491,6 +328,7 @@ export const App: React.FC = () => {
                 channel={safeSlider}
                 sessions={snapshot.sessions}
                 onChange={handleUpdateSlider}
+                onToggleMute={() => void handleToggleMute(safeSlider.index)}
                 onRefreshSessions={() => void backend.refreshSessions()}
               />
             ) : (
@@ -509,28 +347,6 @@ export const App: React.FC = () => {
               />
             )}
           </>
-        )}
-
-        {activeTab === "mixer" && snapshot && (
-          <AudioMixerView
-            profile={activeProfile}
-            sliderCount={config.hardware.slider_count}
-            sessions={snapshot.sessions}
-            onRefresh={() => void backend.refreshSessions()}
-            onAssignToSlider={handleAssignFromMixer}
-          />
-        )}
-
-        {activeTab === "hardware" && (
-          <HardwareView
-            hardware={config.hardware}
-            deviceName={snapshot?.status.device_name ?? "Pro Micro ATmega32U4"}
-            audioBackend={
-              snapshot?.status.audio_backend ?? "Windows WASAPI (Cached COM)"
-            }
-            onChangeHardware={handleUpdateHardware}
-            onSimulateHotPlug={(m) => void handleSimulateHotPlug(m)}
-          />
         )}
       </main>
     </div>

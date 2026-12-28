@@ -80,7 +80,7 @@ impl Default for HotPathState {
     fn default() -> Self {
         Self {
             filters: [SliderFilter::default(); MAX_SLIDERS],
-            raw_sliders: [0.84, 0.78, 0.58, 0.72, 0.64, 0.75],
+            raw_sliders: [0.18, 0.24, 0.42, 0.28, 0.36, 0.25],
             effective_volumes: [0.80, 0.72, 0.44, 0.65, 0.56, 0.68],
             last_button_mask: 0,
             sim_sequence: 0,

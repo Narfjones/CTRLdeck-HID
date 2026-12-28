@@ -1,5 +1,5 @@
 import React, { useRef } from "react";
-import { Play, Volume2, VolumeX, Zap } from "lucide-react";
+import { Play, Volume2, VolumeX } from "lucide-react";
 import type {
   AudioSessionInfo,
   AudioTarget,
@@ -66,12 +66,6 @@ function targetDisplayLabel(target: AudioTarget): string {
   }
 }
 
-function analogPinSummary(sliderCount: number): string {
-  if (sliderCount <= 2) return "A0–A1";
-  if (sliderCount <= 4) return "A0–A3";
-  return "A0–A3, A9–A10";
-}
-
 interface FaderUnitProps {
   channel: SliderChannelConfig;
   sessions: AudioSessionInfo[];
@@ -108,8 +102,9 @@ const FaderUnit: React.FC<FaderUnitProps> = ({
     const pad = 11;
     const usable = Math.max(1, rect.height - pad * 2);
     const ratioFromTop = (clientY - rect.top - pad) / usable;
-    const next01 = Math.max(0, Math.min(1, 1 - ratioFromTop));
-    onDrag(next01);
+    const desiredPos01 = Math.max(0, Math.min(1, 1 - ratioFromTop));
+    const rawForBackend = channel.dsp.inverted ? 1 - desiredPos01 : desiredPos01;
+    onDrag(rawForBackend);
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -135,7 +130,6 @@ const FaderUnit: React.FC<FaderUnitProps> = ({
     (s) => s.process_name !== "__master__" && s.process_name !== "__system__"
   );
 
-  // Determine current dropdown value
   const isMulti = channel.targets.length > 1;
   const singleTarget = channel.targets.length === 1 ? channel.targets[0] : null;
   const currentSelectValue = isMulti
@@ -148,7 +142,8 @@ const FaderUnit: React.FC<FaderUnitProps> = ({
     singleTarget &&
     singleTarget.kind === "app" &&
     !appSessions.some(
-      (s) => s.process_name.toLowerCase() === singleTarget.process_name.toLowerCase()
+      (s) =>
+        s.process_name.toLowerCase() === singleTarget.process_name.toLowerCase()
     )
       ? singleTarget
       : null;
@@ -213,25 +208,16 @@ const FaderUnit: React.FC<FaderUnitProps> = ({
       }`}
       onClick={onSelect}
       role="group"
-      aria-label={`Slider ${channel.index + 1} ${channel.label}`}
+      aria-label={`Fader ${channel.index + 1} ${channel.label}`}
     >
       <div className="fader-head">
         <div className="fader-ch-name">{channel.label}</div>
-        <div className="fader-pct">{channel.muted ? "MUTE" : `${pct}%`}</div>
+        <div className="fader-pct">{channel.muted ? "Muted" : `${pct}%`}</div>
       </div>
 
       <div className="fader-mechanics">
-        <div className="vu-meter" title={`Peak level ${vuPct}%`}>
-          <div
-            className="vu-fill"
-            style={{
-              height: `${vuPct}%`,
-              background:
-                vuPct > 86
-                  ? "linear-gradient(180deg, #ef4444, #f59e0b 45%, #22c55e)"
-                  : `linear-gradient(180deg, ${channel.accent_hex}, #22c55e)`,
-            }}
-          />
+        <div className="vu-meter" aria-hidden="true">
+          <div className="vu-fill" style={{ height: `${vuPct}%` }} />
         </div>
 
         <div
@@ -241,10 +227,9 @@ const FaderUnit: React.FC<FaderUnitProps> = ({
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
-          title="Drag to test physical fader movement"
         >
           <div className="fader-ticks" aria-hidden="true">
-            {Array.from({ length: 11 }).map((_, idx) => (
+            {Array.from({ length: 9 }).map((_, idx) => (
               <span key={idx} className="fader-tick" />
             ))}
           </div>
@@ -252,10 +237,7 @@ const FaderUnit: React.FC<FaderUnitProps> = ({
           <div className="fader-slot">
             <div
               className="fader-slot-fill"
-              style={{
-                height: `${pct}%`,
-                background: channel.muted ? "#ef4444" : channel.accent_hex,
-              }}
+              style={{ height: `${pct}%` }}
             />
           </div>
 
@@ -265,18 +247,11 @@ const FaderUnit: React.FC<FaderUnitProps> = ({
               bottom: `calc(${visualPosPct}% * 0.88 + 11px)`,
             }}
           >
-            <span
-              className="fader-cap-slit"
-              style={{
-                background: channel.muted ? "#ef4444" : channel.accent_hex,
-                color: channel.muted ? "#ef4444" : channel.accent_hex,
-              }}
-            />
+            <span className="fader-cap-slit" />
           </div>
         </div>
       </div>
 
-      {/* Direct App / Target Dropdown directly under each slider */}
       <div
         className="fader-dropdown-wrap"
         onClick={(e) => e.stopPropagation()}
@@ -292,8 +267,7 @@ const FaderUnit: React.FC<FaderUnitProps> = ({
           className="fader-app-select"
           value={currentSelectValue}
           onChange={handleSelectChange}
-          aria-label={`Assign application to Slider ${channel.index + 1}`}
-          title="Choose application, browse .exe, or pick a system target"
+          aria-label={`Assign audio to Fader ${channel.index + 1}`}
         >
           {isMulti && (
             <option value="__multi__">
@@ -314,25 +288,27 @@ const FaderUnit: React.FC<FaderUnitProps> = ({
               {customSingleDevice.device_name}
             </option>
           )}
-          <optgroup label="System Targets">
+          <optgroup label="System">
             <option value="sys:master">Master</option>
             <option value="sys:current_app">Active App</option>
             <option value="sys:microphone">Mic Input</option>
-            <option value="sys:system_sounds">System</option>
+            <option value="sys:system_sounds">System Sounds</option>
             <option value="sys:unmapped_apps">Other Apps</option>
           </optgroup>
-          <optgroup label="Running Apps">
-            {appSessions.map((s) => (
-              <option
-                key={s.process_name}
-                value={`app:${s.process_name.toLowerCase()}`}
-              >
-                {s.display_name}
-              </option>
-            ))}
-          </optgroup>
-          <option value="__browse__">Browse .exe file...</option>
-          <option value="__edit__">+ Multi / Custom...</option>
+          {appSessions.length > 0 && (
+            <optgroup label="Running Apps">
+              {appSessions.map((s) => (
+                <option
+                  key={s.process_name}
+                  value={`app:${s.process_name.toLowerCase()}`}
+                >
+                  {s.display_name}
+                </option>
+              ))}
+            </optgroup>
+          )}
+          <option value="__browse__">Browse app...</option>
+          <option value="__edit__">Multiple / Custom...</option>
         </select>
       </div>
 
@@ -344,8 +320,8 @@ const FaderUnit: React.FC<FaderUnitProps> = ({
           onToggleMute();
         }}
       >
-        {channel.muted ? <VolumeX size={11} /> : <Volume2 size={11} />}
-        {channel.muted ? "Muted" : "Live"}
+        {channel.muted ? <VolumeX size={12} /> : <Volume2 size={12} />}
+        <span>{channel.muted ? "Muted" : "Mute"}</span>
       </button>
     </div>
   );
@@ -366,7 +342,6 @@ const MacroKeycap: React.FC<MacroKeycapProps> = ({
   onSelect,
   onPress,
 }) => {
-  const fKeyId = `F${13 + button.index}`;
   return (
     <div
       role="button"
@@ -385,35 +360,27 @@ const MacroKeycap: React.FC<MacroKeycapProps> = ({
         onPress(true);
         window.setTimeout(() => onPress(false), 120);
       }}
-      title={`${fKeyId} · Click to program button command · Click ▶ or double-click to test fire`}
     >
       <div className="keycap-top">
-        <span className="keycap-index">{fKeyId}</span>
-        <div className="keycap-top-right">
-          <span
-            className="keycap-led"
-            style={{
-              background: button.color_hex,
-              boxShadow: `0 0 8px ${button.color_hex}`,
-            }}
-          />
-          <button
-            type="button"
-            className="keycap-fire-btn"
-            aria-label={`Test fire ${fKeyId}`}
-            title="Test fire macro"
-            onClick={(e) => {
-              e.stopPropagation();
-              onPress(true);
-              window.setTimeout(() => onPress(false), 120);
-            }}
-          >
-            <Play size={9} fill="currentColor" />
-          </button>
-        </div>
+        <span className="keycap-index">{button.index + 1}</span>
+        <button
+          type="button"
+          className="keycap-fire-btn"
+          aria-label={`Test Key ${button.index + 1}`}
+          title="Test key"
+          onClick={(e) => {
+            e.stopPropagation();
+            onPress(true);
+            window.setTimeout(() => onPress(false), 120);
+          }}
+        >
+          <Play size={9} fill="currentColor" />
+        </button>
       </div>
-      <div className="keycap-label">{button.label}</div>
-      <div className="keycap-sub">{button.subtitle}</div>
+      <div className="keycap-body">
+        <div className="keycap-label">{button.label}</div>
+        <div className="keycap-sub">{button.subtitle}</div>
+      </div>
     </div>
   );
 };
@@ -434,46 +401,15 @@ export const DeckVisualizer: React.FC<DeckVisualizerProps> = ({
   const activeSliders = profile.sliders.slice(0, sliderCount);
   const activeButtons = profile.buttons.slice(0, buttonCount);
 
-  // Match real CTRLdeck physical matrices:
-  // 2x4 (4 keys) -> 2x2 | 4x6 (6 keys, CTRLDeck-6x4) -> 2x3 | 4x12 & 6x12 (12 keys, CTRLDeck-12x4) -> 4x3!
   const macroCols = buttonCount <= 6 ? "cols-2" : "cols-4";
   const layoutClass = `layout-${model}`;
 
   return (
-    <section className="deck-chassis" aria-label="Physical Controller Deck">
-      <span className="chassis-screw tl" aria-hidden="true" />
-      <span className="chassis-screw tr" aria-hidden="true" />
-      <span className="chassis-screw bl" aria-hidden="true" />
-      <span className="chassis-screw br" aria-hidden="true" />
-
-      <div className="chassis-top-strip">
-        <div className="chassis-hardware-id">
-          <span className="chassis-led-bar" />
-          <span>ATmega32U4 · RAW HID v2</span>
-          <span>·</span>
-          <span style={{ color: "var(--accent)", fontWeight: 700 }}>
-            CTRLdeck {model.toUpperCase()}
-          </span>
-          <span>
-            ({buttonCount} KEYS · {sliderCount} SLIDERS)
-          </span>
-        </div>
-        <div className="chassis-hardware-id">
-          <Zap size={12} color="var(--accent)" />
-          <span>
-            {snapshot.status.connected
-              ? "AUTO-DETECTED HARDWARE LINK"
-              : "SIMULATOR · PICK APPS UNDER FADERS · CLICK KEYS TO PROGRAM"}
-          </span>
-        </div>
-      </div>
-
-      {/* Physical Hardware Layout: Macro Pad on LEFT, Sliders on RIGHT */}
+    <section className="deck-chassis" aria-label="Controller Deck">
       <div className={`chassis-layout ${layoutClass}`}>
         <div className="chassis-bay">
           <div className="bay-label">
-            <span>Macro Pad ({buttonCount})</span>
-            <span>F13–F{12 + buttonCount}</span>
+            <span>Macro Keys</span>
           </div>
           <div className={`macro-grid ${macroCols}`}>
             {activeButtons.map((btn) => {
@@ -497,14 +433,13 @@ export const DeckVisualizer: React.FC<DeckVisualizerProps> = ({
 
         <div className="chassis-bay">
           <div className="bay-label">
-            <span>Audio Sliders ({analogPinSummary(sliderCount)})</span>
-            <span>10-Bit Fast ADC</span>
+            <span>Faders</span>
           </div>
           <div className={`faders-grid cols-${sliderCount}`}>
             {activeSliders.map((ch) => {
               const rt = snapshot.sliders[ch.index] ?? {
-                raw_01: 0.5,
-                volume_01: 0.5,
+                raw_01: 0.25,
+                volume_01: 0.75,
                 peak_01: 0,
               };
               return (

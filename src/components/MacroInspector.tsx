@@ -16,18 +16,6 @@ interface MacroInspectorProps {
   onTestFire: () => void;
 }
 
-const ACCENT_PALETTE = [
-  "#00B8FC",
-  "#44D62C",
-  "#E62429",
-  "#EF4444",
-  "#F97316",
-  "#EAB308",
-  "#22C55E",
-  "#38BDF8",
-  "#94A3B8",
-];
-
 function formatKeyEvent(e: KeyboardEvent): string[] {
   const keys: string[] = [];
   if (e.ctrlKey) keys.push("Ctrl");
@@ -60,7 +48,7 @@ function defaultActionForType(type: MacroAction["type"]): MacroAction {
         ],
       };
     case "type_text":
-      return { type: "type_text", text: "gg wp!" };
+      return { type: "type_text", text: "" };
     case "media":
       return { type: "media", command: "play_pause" };
     case "toggle_slider_mute":
@@ -70,7 +58,7 @@ function defaultActionForType(type: MacroAction["type"]): MacroAction {
     case "set_channel_volume":
       return { type: "set_channel_volume", slider_index: 0, percent: 50 };
     case "launch_app":
-      return { type: "launch_app", path: "spotify.exe", args: [] };
+      return { type: "launch_app", path: "", args: [] };
     case "run_command":
       return { type: "run_command", command: "" };
     case "switch_profile":
@@ -83,25 +71,25 @@ function autoSubtitle(action: MacroAction): string {
     case "none":
       return "Unassigned";
     case "key_combo":
-      return action.keys.join("+") || "Set Keys";
+      return action.keys.join("+") || "Set shortcut";
     case "key_sequence":
-      return `${action.steps.length} Step Macro`;
+      return `${action.steps.length} steps`;
     case "type_text":
-      return "Type Snippet";
+      return "Type text";
     case "media":
-      return action.command.replace("_", " ").toUpperCase();
+      return action.command.replace("_", " ");
     case "toggle_slider_mute":
-      return `Slider ${action.slider_index + 1} Mute`;
+      return `Mute Fader ${action.slider_index + 1}`;
     case "toggle_mic_mute":
-      return "Toggle Mic";
+      return "Mute Mic";
     case "set_channel_volume":
-      return `CH ${action.slider_index + 1} -> ${action.percent}%`;
+      return `Fader ${action.slider_index + 1} · ${action.percent}%`;
     case "launch_app":
-      return "Launch App";
+      return "Open App";
     case "run_command":
-      return "Shell Cmd";
+      return "Run Command";
     case "switch_profile":
-      return action.profile_id ? `Profile: ${action.profile_id}` : "Cycle Profile";
+      return action.profile_id ? "Switch Profile" : "Next Profile";
   }
 }
 
@@ -139,7 +127,8 @@ export const MacroInspector: React.FC<MacroInspectorProps> = ({
       }
     };
     window.addEventListener("keydown", handler, { capture: true });
-    return () => window.removeEventListener("keydown", handler, { capture: true });
+    return () =>
+      window.removeEventListener("keydown", handler, { capture: true });
   }, [recording, button, onChange]);
 
   const setAction = (action: MacroAction) => {
@@ -151,29 +140,25 @@ export const MacroInspector: React.FC<MacroInspectorProps> = ({
   };
 
   return (
-    <aside className="inspector-pane" aria-label="Macro Button Inspector">
+    <aside className="inspector-pane" aria-label="Macro Key Settings">
       <div className="inspector-header">
         <div>
-          <h3 className="inspector-title">
-            Macro Key F{13 + button.index}
-          </h3>
-          <div className="inspector-sub">
-            CTRLDECK KEY #{button.index + 1} · PROGRAMMABLE COMMAND
-          </div>
+          <h3 className="inspector-title">Key {button.index + 1}</h3>
         </div>
-        <button type="button" className="btn btn-primary btn-sm" onClick={onTestFire}>
-          <Play size={11} /> Test Fire
+        <button type="button" className="btn btn-sm" onClick={onTestFire}>
+          <Play size={12} /> Test
         </button>
       </div>
 
       <div className="inspector-scroll">
-        {/* Appearance */}
         <div className="panel-section">
-          <div className="section-label">Keycap Legend &amp; Backlight</div>
           <div className="field-row">
             <div className="field-col">
-              <span className="field-caption">Key Label</span>
+              <label className="field-caption" htmlFor="key-label-input">
+                Label
+              </label>
               <input
+                id="key-label-input"
                 className="input"
                 value={button.label}
                 maxLength={16}
@@ -181,9 +166,12 @@ export const MacroInspector: React.FC<MacroInspectorProps> = ({
               />
             </div>
             <div className="field-col">
-              <span className="field-caption">Subtitle</span>
+              <label className="field-caption" htmlFor="key-sub-input">
+                Subtitle
+              </label>
               <input
-                className="input mono"
+                id="key-sub-input"
+                className="input"
                 value={button.subtitle}
                 maxLength={22}
                 onChange={(e) =>
@@ -192,55 +180,39 @@ export const MacroInspector: React.FC<MacroInspectorProps> = ({
               />
             </div>
           </div>
-
-          <div className="field-col">
-            <span className="field-caption">Keycap LED Color</span>
-            <div className="color-swatches">
-              {ACCENT_PALETTE.map((hex) => (
-                <button
-                  key={hex}
-                  type="button"
-                  className={`swatch ${button.color_hex === hex ? "active" : ""}`}
-                  style={{ background: hex }}
-                  onClick={() => onChange({ ...button, color_hex: hex })}
-                  aria-label={`LED color ${hex}`}
-                />
-              ))}
-            </div>
-          </div>
         </div>
 
-        {/* Action Assignment */}
         <div className="panel-section">
-          <div className="section-label">Macro Action Binding</div>
+          <div className="section-label">
+            <span>Action</span>
+          </div>
           <div className="field-col">
-            <span className="field-caption">Action Category</span>
             <select
               className="select"
               value={button.action.type}
+              aria-label="Action type"
               onChange={(e) =>
                 setAction(
                   defaultActionForType(e.target.value as MacroAction["type"])
                 )
               }
             >
-              <option value="key_combo">Keyboard Shortcut / Combo</option>
-              <option value="key_sequence">Multi-Step Key Sequence</option>
-              <option value="type_text">Type Text Snippet</option>
-              <option value="media">Media Transport Control</option>
-              <option value="toggle_mic_mute">Toggle Microphone Mute</option>
-              <option value="toggle_slider_mute">Toggle Slider Channel Mute</option>
-              <option value="set_channel_volume">Set Slider Volume Preset</option>
-              <option value="launch_app">Launch Application or URL</option>
-              <option value="run_command">Run Shell Command</option>
-              <option value="switch_profile">Switch / Cycle Profile</option>
-              <option value="none">Unassigned</option>
+              <option value="key_combo">Keyboard Shortcut</option>
+              <option value="key_sequence">Key Sequence</option>
+              <option value="type_text">Type Text</option>
+              <option value="media">Media Control</option>
+              <option value="toggle_mic_mute">Mute Microphone</option>
+              <option value="toggle_slider_mute">Mute Fader</option>
+              <option value="set_channel_volume">Set Fader Volume</option>
+              <option value="launch_app">Open App or URL</option>
+              <option value="run_command">Run Command</option>
+              <option value="switch_profile">Switch Profile</option>
+              <option value="none">None</option>
             </select>
           </div>
 
-          {/* Key Combo Recorder */}
           {button.action.type === "key_combo" && (
-            <div className="field-col">
+            <div className="field-col" style={{ gap: 8 }}>
               <div
                 className={`recorder-box ${recording ? "recording" : ""}`}
                 onClick={() => setRecording((r) => !r)}
@@ -258,10 +230,10 @@ export const MacroInspector: React.FC<MacroInspectorProps> = ({
                     <span className="kbd">None</span>
                   )}
                 </div>
-                <div style={{ fontSize: 11, color: "var(--text-secondary)" }}>
+                <div className="recorder-hint">
                   {recording
-                    ? "Listening... press your key combination now"
-                    : "Click here to record a live shortcut"}
+                    ? "Press your key combination..."
+                    : "Click to record shortcut"}
                 </div>
               </div>
               <input
@@ -279,7 +251,6 @@ export const MacroInspector: React.FC<MacroInspectorProps> = ({
             </div>
           )}
 
-          {/* Multi-step key sequence */}
           {button.action.type === "key_sequence" && (
             <div className="field-col" style={{ gap: 8 }}>
               {button.action.steps.map((step: KeyStep, idx: number) => (
@@ -289,7 +260,14 @@ export const MacroInspector: React.FC<MacroInspectorProps> = ({
                     value={step.keys.join("+")}
                     placeholder="Ctrl+C"
                     onChange={(e) => {
-                      const steps = [...(button.action as { type: "key_sequence"; steps: KeyStep[] }).steps];
+                      const steps = [
+                        ...(
+                          button.action as {
+                            type: "key_sequence";
+                            steps: KeyStep[];
+                          }
+                        ).steps,
+                      ];
                       steps[idx] = {
                         ...step,
                         keys: e.target.value
@@ -302,15 +280,25 @@ export const MacroInspector: React.FC<MacroInspectorProps> = ({
                   />
                   <input
                     className="input mono"
-                    style={{ width: 84 }}
+                    style={{ width: 78 }}
                     type="number"
                     min={0}
                     max={5000}
                     value={step.delay_ms}
-                    title="Delay after step (ms)"
+                    title="Delay (ms)"
                     onChange={(e) => {
-                      const steps = [...(button.action as { type: "key_sequence"; steps: KeyStep[] }).steps];
-                      steps[idx] = { ...step, delay_ms: Number(e.target.value) };
+                      const steps = [
+                        ...(
+                          button.action as {
+                            type: "key_sequence";
+                            steps: KeyStep[];
+                          }
+                        ).steps,
+                      ];
+                      steps[idx] = {
+                        ...step,
+                        delay_ms: Number(e.target.value),
+                      };
                       setAction({ type: "key_sequence", steps });
                     }}
                   />
@@ -319,12 +307,15 @@ export const MacroInspector: React.FC<MacroInspectorProps> = ({
                     className="btn btn-icon btn-danger"
                     onClick={() => {
                       const steps = (
-                        button.action as { type: "key_sequence"; steps: KeyStep[] }
+                        button.action as {
+                          type: "key_sequence";
+                          steps: KeyStep[];
+                        }
                       ).steps.filter((_, i) => i !== idx);
                       setAction({ type: "key_sequence", steps });
                     }}
                   >
-                    <Trash2 size={12} />
+                    <Trash2 size={13} />
                   </button>
                 </div>
               ))}
@@ -333,8 +324,12 @@ export const MacroInspector: React.FC<MacroInspectorProps> = ({
                 className="btn btn-sm"
                 onClick={() => {
                   const steps = [
-                    ...(button.action as { type: "key_sequence"; steps: KeyStep[] })
-                      .steps,
+                    ...(
+                      button.action as {
+                        type: "key_sequence";
+                        steps: KeyStep[];
+                      }
+                    ).steps,
                     { keys: ["Enter"], delay_ms: 25 },
                   ];
                   setAction({ type: "key_sequence", steps });
@@ -345,14 +340,14 @@ export const MacroInspector: React.FC<MacroInspectorProps> = ({
             </div>
           )}
 
-          {/* Text snippet */}
           {button.action.type === "type_text" && (
             <div className="field-col">
-              <span className="field-caption">Text to Type via Win32 SendInput</span>
+              <span className="field-caption">Text to type</span>
               <textarea
-                className="textarea mono"
+                className="textarea"
                 rows={3}
                 value={button.action.text}
+                placeholder="Enter text..."
                 onChange={(e) =>
                   setAction({ type: "type_text", text: e.target.value })
                 }
@@ -360,10 +355,9 @@ export const MacroInspector: React.FC<MacroInspectorProps> = ({
             </div>
           )}
 
-          {/* Media command */}
           {button.action.type === "media" && (
             <div className="field-col">
-              <span className="field-caption">Media Transport Key</span>
+              <span className="field-caption">Command</span>
               <select
                 className="select"
                 value={button.action.command}
@@ -378,17 +372,16 @@ export const MacroInspector: React.FC<MacroInspectorProps> = ({
                 <option value="next_track">Next Track</option>
                 <option value="prev_track">Previous Track</option>
                 <option value="stop">Stop</option>
-                <option value="volume_mute">System Volume Mute</option>
-                <option value="volume_up">System Volume Up</option>
-                <option value="volume_down">System Volume Down</option>
+                <option value="volume_mute">System Mute</option>
+                <option value="volume_up">Volume Up</option>
+                <option value="volume_down">Volume Down</option>
               </select>
             </div>
           )}
 
-          {/* Toggle Slider Mute */}
           {button.action.type === "toggle_slider_mute" && (
             <div className="field-col">
-              <span className="field-caption">Target Slider Channel</span>
+              <span className="field-caption">Fader</span>
               <select
                 className="select"
                 value={button.action.slider_index}
@@ -401,69 +394,68 @@ export const MacroInspector: React.FC<MacroInspectorProps> = ({
               >
                 {Array.from({ length: sliderCount }).map((_, i) => (
                   <option key={i} value={i}>
-                    Slider {i + 1}
+                    Fader {i + 1}
                   </option>
                 ))}
               </select>
             </div>
           )}
 
-          {/* Set Channel Volume Preset */}
-          {button.action.type === "set_channel_volume" && (() => {
-            const currentSlider = button.action.slider_index;
-            const currentPercent = button.action.percent;
-            return (
-              <>
-                <div className="field-col">
-                  <span className="field-caption">Target Slider Channel</span>
-                  <select
-                    className="select"
-                    value={currentSlider}
-                    onChange={(e) =>
-                      setAction({
-                        type: "set_channel_volume",
-                        slider_index: Number(e.target.value),
-                        percent: currentPercent,
-                      })
-                    }
-                  >
-                    {Array.from({ length: sliderCount }).map((_, i) => (
-                      <option key={i} value={i}>
-                        Slider {i + 1}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="field-col">
-                  <div className="field-caption">
-                    <span>Preset Volume</span>
-                    <span className="mono">{currentPercent}%</span>
+          {button.action.type === "set_channel_volume" &&
+            (() => {
+              const currentSlider = button.action.slider_index;
+              const currentPercent = button.action.percent;
+              return (
+                <>
+                  <div className="field-col">
+                    <span className="field-caption">Fader</span>
+                    <select
+                      className="select"
+                      value={currentSlider}
+                      onChange={(e) =>
+                        setAction({
+                          type: "set_channel_volume",
+                          slider_index: Number(e.target.value),
+                          percent: currentPercent,
+                        })
+                      }
+                    >
+                      {Array.from({ length: sliderCount }).map((_, i) => (
+                        <option key={i} value={i}>
+                          Fader {i + 1}
+                        </option>
+                      ))}
+                    </select>
                   </div>
-                  <input
-                    type="range"
-                    min={0}
-                    max={100}
-                    value={currentPercent}
-                    onChange={(e) =>
-                      setAction({
-                        type: "set_channel_volume",
-                        slider_index: currentSlider,
-                        percent: Number(e.target.value),
-                      })
-                    }
-                  />
-                </div>
-              </>
-            );
-          })()}
+                  <div className="field-col">
+                    <div className="field-caption">
+                      <span>Volume</span>
+                      <span className="mono">{currentPercent}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={currentPercent}
+                      onChange={(e) =>
+                        setAction({
+                          type: "set_channel_volume",
+                          slider_index: currentSlider,
+                          percent: Number(e.target.value),
+                        })
+                      }
+                    />
+                  </div>
+                </>
+              );
+            })()}
 
-          {/* Launch App */}
           {button.action.type === "launch_app" && (
             <div className="field-col">
-              <span className="field-caption">Executable Path or URI Scheme</span>
+              <span className="field-caption">App path or URL</span>
               <input
                 className="input mono"
-                placeholder="C:\Program Files\...\app.exe or discord://"
+                placeholder="C:\Program Files\...\app.exe or https://..."
                 value={button.action.path}
                 onChange={(e) =>
                   setAction({
@@ -479,13 +471,12 @@ export const MacroInspector: React.FC<MacroInspectorProps> = ({
             </div>
           )}
 
-          {/* Run Shell Command */}
           {button.action.type === "run_command" && (
             <div className="field-col">
-              <span className="field-caption">Command Line</span>
+              <span className="field-caption">Command</span>
               <input
                 className="input mono"
-                placeholder="powershell -c ..."
+                placeholder="Enter command..."
                 value={button.action.command}
                 onChange={(e) =>
                   setAction({ type: "run_command", command: e.target.value })
@@ -494,10 +485,9 @@ export const MacroInspector: React.FC<MacroInspectorProps> = ({
             </div>
           )}
 
-          {/* Switch Profile */}
           {button.action.type === "switch_profile" && (
             <div className="field-col">
-              <span className="field-caption">Target Profile</span>
+              <span className="field-caption">Profile</span>
               <select
                 className="select"
                 value={button.action.profile_id ?? "__cycle__"}
@@ -512,7 +502,7 @@ export const MacroInspector: React.FC<MacroInspectorProps> = ({
                 <option value="__cycle__">Cycle to Next Profile</option>
                 {profiles.map((p) => (
                   <option key={p.id} value={p.id}>
-                    Jump to: {p.name}
+                    {p.name}
                   </option>
                 ))}
               </select>

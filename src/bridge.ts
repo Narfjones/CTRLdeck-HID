@@ -39,12 +39,12 @@ export function createDefaultConfig(): AppConfig {
     sliders: [
       {
         index: 0,
-        label: "MASTER",
-        accent_hex: "#00B8FC",
+        label: "Master",
+        accent_hex: "#4A90D9",
         targets: [{ kind: "master" }],
         dsp: {
           curve: "studio_taper",
-          inverted: false,
+          inverted: true,
           min_trim: 0.015,
           max_trim: 0.985,
           deadband: 0.0025,
@@ -54,14 +54,14 @@ export function createDefaultConfig(): AppConfig {
       },
       {
         index: 1,
-        label: "VOICE",
-        accent_hex: "#38BDF8",
+        label: "Voice",
+        accent_hex: "#4A90D9",
         targets: [
           { kind: "app", process_name: "discord.exe", display_name: "Discord" },
         ],
         dsp: {
           curve: "studio_taper",
-          inverted: false,
+          inverted: true,
           min_trim: 0.015,
           max_trim: 0.985,
           deadband: 0.0025,
@@ -71,14 +71,14 @@ export function createDefaultConfig(): AppConfig {
       },
       {
         index: 2,
-        label: "MUSIC",
-        accent_hex: "#22C55E",
+        label: "Music",
+        accent_hex: "#4A90D9",
         targets: [
           { kind: "app", process_name: "spotify.exe", display_name: "Spotify" },
         ],
         dsp: {
-          curve: "logarithmic",
-          inverted: false,
+          curve: "studio_taper",
+          inverted: true,
           min_trim: 0.015,
           max_trim: 0.985,
           deadband: 0.0025,
@@ -88,8 +88,8 @@ export function createDefaultConfig(): AppConfig {
       },
       {
         index: 3,
-        label: "GAME",
-        accent_hex: "#F59E0B",
+        label: "Game",
+        accent_hex: "#4A90D9",
         targets: [
           {
             kind: "app",
@@ -105,7 +105,7 @@ export function createDefaultConfig(): AppConfig {
         ],
         dsp: {
           curve: "studio_taper",
-          inverted: false,
+          inverted: true,
           min_trim: 0.015,
           max_trim: 0.985,
           deadband: 0.0025,
@@ -115,8 +115,8 @@ export function createDefaultConfig(): AppConfig {
       },
       {
         index: 4,
-        label: "BROWSER",
-        accent_hex: "#06B6D4",
+        label: "Browser",
+        accent_hex: "#4A90D9",
         targets: [
           {
             kind: "app",
@@ -126,7 +126,7 @@ export function createDefaultConfig(): AppConfig {
         ],
         dsp: {
           curve: "studio_taper",
-          inverted: false,
+          inverted: true,
           min_trim: 0.015,
           max_trim: 0.985,
           deadband: 0.0025,
@@ -136,12 +136,12 @@ export function createDefaultConfig(): AppConfig {
       },
       {
         index: 5,
-        label: "ACTIVE",
-        accent_hex: "#F97316",
+        label: "Active",
+        accent_hex: "#4A90D9",
         targets: [{ kind: "current_app" }],
         dsp: {
           curve: "studio_taper",
-          inverted: false,
+          inverted: true,
           min_trim: 0.015,
           max_trim: 0.985,
           deadband: 0.0025,
@@ -290,7 +290,7 @@ export function createDefaultConfig(): AppConfig {
   ];
 
   return {
-    version: 2,
+    version: 3,
     theme: "logitech",
     start_minimized: false,
     launch_on_startup: false,
@@ -312,7 +312,7 @@ export function createDefaultConfig(): AppConfig {
 
 class BrowserMockBackend {
   private config: AppConfig;
-  private rawSliders = [0.84, 0.78, 0.58, 0.72, 0.64, 0.75];
+  private rawSliders = [0.18, 0.24, 0.42, 0.28, 0.36, 0.25];
   private effectiveVolumes = [0.8, 0.72, 0.44, 0.65, 0.56, 0.68];
   private pressedMask = 0;
   private micMuted = false;
@@ -363,7 +363,7 @@ class BrowserMockBackend {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as AppConfig;
-        if (parsed.version === 2 && parsed.hardware?.model) {
+        if (parsed.version === 3 && parsed.hardware?.model) {
           return parsed;
         }
       }
