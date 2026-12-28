@@ -25,12 +25,12 @@ use std::thread;
 use std::time::{Duration, Instant};
 use windows::core::{Interface, PWSTR};
 use windows::Win32::Devices::FunctionDiscovery::PKEY_Device_FriendlyName;
-use windows::Win32::Foundation::{CloseHandle, BOOL, HANDLE};
+use windows::Win32::Foundation::{CloseHandle, BOOL, HANDLE, S_OK};
 use windows::Win32::Media::Audio::Endpoints::{IAudioEndpointVolume, IAudioMeterInformation};
 use windows::Win32::Media::Audio::{
-    eAll, eCapture, eMultimedia, eRender, AudioSessionStateActive, IAudioSessionControl2,
-    IAudioSessionManager2, IMMDevice, IMMDeviceEnumerator, ISimpleAudioVolume, MMDeviceEnumerator,
-    DEVICE_STATE_ACTIVE,
+    eAll, eCapture, eMultimedia, eRender, AudioSessionStateActive, AudioSessionStateExpired,
+    IAudioSessionControl2, IAudioSessionManager2, IMMDevice, IMMDeviceEnumerator,
+    ISimpleAudioVolume, MMDeviceEnumerator, DEVICE_STATE_ACTIVE,
 };
 use windows::Win32::System::Com::StructuredStorage::PropVariantToStringAlloc;
 use windows::Win32::System::Com::{
@@ -80,7 +80,6 @@ struct WasapiState {
     master_volume: Option<IAudioEndpointVolume>,
     master_meter: Option<IAudioMeterInformation>,
     mic_volume: Option<IAudioEndpointVolume>,
-    session_manager: Option<IAudioSessionManager2>,
     sessions_by_app: HashMap<String, Vec<CachedSession>>,
     devices_by_name: HashMap<String, CachedDevice>,
     foreground_app: Option<String>,
@@ -91,25 +90,11 @@ impl WasapiState {
         let enumerator: IMMDeviceEnumerator =
             CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)?;
 
-        let render_dev: IMMDevice = enumerator.GetDefaultAudioEndpoint(eRender, eMultimedia)?;
-        let master_volume: Option<IAudioEndpointVolume> =
-            render_dev.Activate(CLSCTX_ALL, None).ok();
-        let master_meter: Option<IAudioMeterInformation> =
-            render_dev.Activate(CLSCTX_ALL, None).ok();
-        let session_manager: Option<IAudioSessionManager2> =
-            render_dev.Activate(CLSCTX_ALL, None).ok();
-
-        let mic_volume: Option<IAudioEndpointVolume> = enumerator
-            .GetDefaultAudioEndpoint(eCapture, eMultimedia)
-            .ok()
-            .and_then(|d| d.Activate(CLSCTX_ALL, None).ok());
-
         let mut state = Self {
             enumerator,
-            master_volume,
-            master_meter,
-            mic_volume,
-            session_manager,
+            master_volume: None,
+            master_meter: None,
+            mic_volume: None,
             sessions_by_app: HashMap::with_capacity(32),
             devices_by_name: HashMap::with_capacity(12),
             foreground_app: query_foreground_exe_name(),
@@ -121,6 +106,21 @@ impl WasapiState {
     unsafe fn refresh_sessions(&mut self) {
         self.sessions_by_app.clear();
         self.devices_by_name.clear();
+
+        // 0. Refresh default playback & capture endpoints (handles switching speakers <-> headset)
+        if let Ok(render_dev) = self
+            .enumerator
+            .GetDefaultAudioEndpoint(eRender, eMultimedia)
+        {
+            self.master_volume = render_dev.Activate(CLSCTX_ALL, None).ok();
+            self.master_meter = render_dev.Activate(CLSCTX_ALL, None).ok();
+        }
+        if let Ok(capture_dev) = self
+            .enumerator
+            .GetDefaultAudioEndpoint(eCapture, eMultimedia)
+        {
+            self.mic_volume = capture_dev.Activate(CLSCTX_ALL, None).ok();
+        }
 
         // 1. Pre-cache all active audio output & input endpoints by friendly name
         if let Ok(collection) = self
@@ -154,56 +154,81 @@ impl WasapiState {
             }
         }
 
-        // 2. Pre-cache all per-application WASAPI sessions
-        let Some(mgr) = &self.session_manager else {
+        // 2. Pre-cache per-application WASAPI sessions across ALL active render endpoints
+        //    (covers default playback + headset communications/chat channels automatically!)
+        let Ok(render_collection) = self
+            .enumerator
+            .EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE)
+        else {
             return;
         };
-        let Ok(enumerator) = mgr.GetSessionEnumerator() else {
-            return;
-        };
-        let Ok(count) = enumerator.GetCount() else {
+        let Ok(render_count) = render_collection.GetCount() else {
             return;
         };
 
-        for idx in 0..count {
-            let Ok(ctrl) = enumerator.GetSession(idx) else {
+        for dev_idx in 0..render_count {
+            let Ok(dev) = render_collection.Item(dev_idx) else {
                 continue;
             };
-            let Ok(ctrl2): windows::core::Result<IAudioSessionControl2> = ctrl.cast() else {
+            let Ok(mgr): windows::core::Result<IAudioSessionManager2> =
+                dev.Activate(CLSCTX_ALL, None)
+            else {
                 continue;
             };
-            let Ok(vol): windows::core::Result<ISimpleAudioVolume> = ctrl.cast() else {
+            let Ok(enumerator) = mgr.GetSessionEnumerator() else {
                 continue;
             };
-            let meter: Option<IAudioMeterInformation> = ctrl.cast().ok();
-            let is_system_sounds = ctrl2.IsSystemSoundsSession().is_ok();
-            let pid = ctrl2.GetProcessId().unwrap_or(0);
-            let active = ctrl
-                .GetState()
-                .map(|s| s == AudioSessionStateActive)
-                .unwrap_or(false);
-
-            let (process_name, display_name) = if is_system_sounds {
-                ("__system__".to_string(), "System Sounds".to_string())
-            } else if let Some(exe) = query_process_exe_name(pid) {
-                let pretty = pretty_app_name(&exe);
-                (exe.to_lowercase(), pretty)
-            } else {
+            let Ok(count) = enumerator.GetCount() else {
                 continue;
             };
 
-            self.sessions_by_app
-                .entry(process_name.clone())
-                .or_default()
-                .push(CachedSession {
-                    process_name,
-                    display_name,
-                    pid,
-                    is_system_sounds,
-                    active,
-                    volume: vol,
-                    meter,
-                });
+            for idx in 0..count {
+                let Ok(ctrl) = enumerator.GetSession(idx) else {
+                    continue;
+                };
+                if let Ok(st) = ctrl.GetState() {
+                    if st == AudioSessionStateExpired {
+                        continue;
+                    }
+                }
+                let Ok(ctrl2): windows::core::Result<IAudioSessionControl2> = ctrl.cast() else {
+                    continue;
+                };
+                let Ok(vol): windows::core::Result<ISimpleAudioVolume> = ctrl.cast() else {
+                    continue;
+                };
+                let meter: Option<IAudioMeterInformation> = ctrl.cast().ok();
+                // IMPORTANT: IsSystemSoundsSession() returns S_OK for System Sounds and
+                // S_FALSE (which still satisfies .is_ok()!) for every regular application!
+                let is_system_sounds = ctrl2.IsSystemSoundsSession() == S_OK;
+                let pid = ctrl2.GetProcessId().unwrap_or(0);
+                let active = ctrl
+                    .GetState()
+                    .map(|s| s == AudioSessionStateActive)
+                    .unwrap_or(false);
+
+                let (process_name, display_name) = if is_system_sounds {
+                    ("__system__".to_string(), "System Sounds".to_string())
+                } else if let Some(exe) = query_process_exe_name(pid) {
+                    let pretty = pretty_app_name(&exe);
+                    (exe.to_lowercase(), pretty)
+                } else {
+                    continue;
+                };
+
+                self.sessions_by_app
+                    .entry(process_name.clone())
+                    .or_default()
+                    .push(CachedSession {
+                        process_name,
+                        display_name,
+                        pid,
+                        is_system_sounds,
+                        active,
+                        volume: vol,
+                        meter,
+                    });
+            }
         }
     }
 
