@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Mic, MicOff, Plus } from "lucide-react";
+import { Mic, MicOff, PanelRightClose, PanelRightOpen, Plus } from "lucide-react";
 import { backend, createDefaultConfig } from "./bridge";
 import { DeckVisualizer, type SelectedItem } from "./components/DeckVisualizer";
 import { MacroInspector } from "./components/MacroInspector";
@@ -16,9 +16,9 @@ import {
 } from "./types";
 
 const THEME_OPTIONS: Array<{ id: ThemePreset; title: string; hex: string }> = [
-  { id: "logitech", title: "Slate Blue", hex: "#5B9BD5" },
-  { id: "razer", title: "Sage Green", hex: "#4CAF6E" },
-  { id: "redragon", title: "Crimson", hex: "#D64545" },
+  { id: "logitech", title: "Hi-Fi Amber", hex: "#F5A623" },
+  { id: "razer", title: "Classic Green", hex: "#39D353" },
+  { id: "redragon", title: "Studio Red", hex: "#E05252" },
 ];
 
 export const App: React.FC = () => {
@@ -28,6 +28,7 @@ export const App: React.FC = () => {
     kind: "slider",
     index: 0,
   });
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -95,6 +96,19 @@ export const App: React.FC = () => {
     };
   }, []);
 
+  // Close drawer on Escape (when not typing inside an input/textarea)
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      setDrawerOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [drawerOpen]);
+
   useEffect(() => {
     setSelected((sel) => {
       if (sel.kind === "slider" && sel.index >= config.hardware.slider_count) {
@@ -141,6 +155,13 @@ export const App: React.FC = () => {
       active_profile_id: clone.id,
       profiles: [...config.profiles, clone],
     });
+  };
+
+  const handleSelectItem = (item: SelectedItem, openDrawer = true) => {
+    setSelected(item);
+    if (openDrawer) {
+      setDrawerOpen(true);
+    }
   };
 
   const handleUpdateSlider = (updated: SliderChannelConfig) => {
@@ -222,133 +243,157 @@ export const App: React.FC = () => {
 
   return (
     <div className="app-shell">
-      <header className="topbar">
-        <div className="topbar-left">
-          <div className="brand">
-            <div className="brand-mark" aria-hidden="true">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-                <rect x="2" y="4" width="3.5" height="16" rx="1" fill="currentColor" />
-                <rect x="7.5" y="10" width="3.5" height="10" rx="1" fill="currentColor" opacity="0.5" />
-                <rect x="13" y="12" width="3.5" height="8" rx="1" fill="currentColor" />
-                <rect x="18.5" y="7" width="3.5" height="13" rx="1" fill="currentColor" opacity="0.5" />
-              </svg>
-            </div>
-            <h1 className="brand-title">CTRLdeck</h1>
-          </div>
-
-          <div
-            className={`connection-status ${isConnected ? "connected" : ""}`}
-            title={isConnected ? "Controller connected" : "Waiting for controller"}
-          >
-            <span className="connection-dot" />
-            <span>{isConnected ? "Connected" : "Disconnected"}</span>
-          </div>
-        </div>
-
-        <div className="topbar-right">
-          {snapshot && (
+      <div className="winamp-window">
+        {/* Ultra-slim Winamp Windowshade Top Bar */}
+        <header className="windowshade-bar">
+          <div className="windowshade-left">
+            <h1 className="brand-wordmark">CTRLDECK</h1>
             <div
-              className={`mic-indicator ${snapshot.status.mic_muted ? "muted" : ""}`}
-              title={snapshot.status.mic_muted ? "Microphone is muted" : "Microphone is live"}
+              className={`ws-status ${isConnected ? "connected" : ""}`}
+              title={
+                isConnected ? "Controller connected" : "Waiting for controller"
+              }
             >
-              {snapshot.status.mic_muted ? <MicOff size={13} /> : <Mic size={13} />}
-              <span>{snapshot.status.mic_muted ? "Mic muted" : "Mic live"}</span>
+              <span className="ws-led" />
+              <span>{isConnected ? "CONNECTED" : "OFFLINE"}</span>
             </div>
-          )}
+          </div>
 
-          <div className="profile-bar">
-            <select
-              className="profile-select"
-              value={activeProfile.id}
-              onChange={(e) => void handleProfileSwitch(e.target.value)}
-              aria-label="Active profile"
+          <div className="windowshade-grooves" aria-hidden="true" />
+
+          <div className="windowshade-right">
+            <div className="profile-bar">
+              <select
+                className="ws-select"
+                value={activeProfile.id}
+                onChange={(e) => void handleProfileSwitch(e.target.value)}
+                aria-label="Active profile"
+              >
+                {config.profiles.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                className="ws-icon-btn"
+                onClick={handleCreateProfile}
+                title="New profile"
+                aria-label="New profile"
+              >
+                <Plus size={13} />
+              </button>
+            </div>
+
+            {snapshot && (
+              <div
+                className={`ws-mic-pill ${snapshot.status.mic_muted ? "muted" : ""}`}
+                title={
+                  snapshot.status.mic_muted
+                    ? "Microphone muted"
+                    : "Microphone live"
+                }
+              >
+                {snapshot.status.mic_muted ? (
+                  <MicOff size={11} />
+                ) : (
+                  <Mic size={11} />
+                )}
+                <span>{snapshot.status.mic_muted ? "MIC MUTED" : "MIC LIVE"}</span>
+              </div>
+            )}
+
+            <div
+              className="theme-switcher"
+              role="group"
+              aria-label="Display color"
             >
-              {config.profiles.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
+              {THEME_OPTIONS.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  className={`theme-btn ${config.theme === t.id ? "active" : ""}`}
+                  onClick={() => handleThemeChange(t.id)}
+                  title={t.title}
+                  aria-label={t.title}
+                >
+                  <span className="theme-dot" style={{ background: t.hex }} />
+                </button>
               ))}
-            </select>
+            </div>
+
             <button
               type="button"
-              className="btn btn-icon"
-              onClick={handleCreateProfile}
-              title="New profile"
-              aria-label="New profile"
+              className={`ws-icon-btn ${drawerOpen ? "active" : ""}`}
+              onClick={() => setDrawerOpen((o) => !o)}
+              title={drawerOpen ? "Close editor drawer" : "Open editor drawer"}
+              aria-label={
+                drawerOpen ? "Close editor drawer" : "Open editor drawer"
+              }
             >
-              <Plus size={14} />
+              {drawerOpen ? (
+                <PanelRightClose size={14} />
+              ) : (
+                <PanelRightOpen size={14} />
+              )}
             </button>
           </div>
+        </header>
 
-          <div className="theme-switcher" role="group" aria-label="Accent theme">
-            {THEME_OPTIONS.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                className={`theme-btn ${config.theme === t.id ? "active" : ""}`}
-                onClick={() => handleThemeChange(t.id)}
-                title={t.title}
-                aria-label={t.title}
-              >
-                <span className="theme-dot" style={{ background: t.hex }} />
-              </button>
-            ))}
-          </div>
-        </div>
-      </header>
-
-      <main className="workspace-body">
-        {snapshot && (
-          <>
-            <div className="studio-stage">
-              <div className="stage-header">
-                <div className="stage-title-group">
-                  <h2>{activeProfile.name}</h2>
-                  <p>Select a fader or key to customize</p>
-                </div>
+        {/* Main Compact Rack + Collapsible Right Docked Drawer */}
+        <main className={`rack-workspace ${drawerOpen ? "drawer-open" : ""}`}>
+          {snapshot && (
+            <>
+              <div className="rack-stage">
+                <DeckVisualizer
+                  profile={activeProfile}
+                  model={config.hardware.model}
+                  sliderCount={config.hardware.slider_count}
+                  buttonCount={config.hardware.button_count}
+                  snapshot={snapshot}
+                  selected={drawerOpen ? selected : null}
+                  onSelect={(item) => handleSelectItem(item, true)}
+                  onDragSlider={handleDragSlider}
+                  onQuickAssignTarget={handleQuickAssignSliderTarget}
+                  onToggleMute={(idx) => void handleToggleMute(idx)}
+                  onTriggerButton={handleTriggerButton}
+                />
               </div>
 
-              <DeckVisualizer
-                profile={activeProfile}
-                model={config.hardware.model}
-                sliderCount={config.hardware.slider_count}
-                buttonCount={config.hardware.button_count}
-                snapshot={snapshot}
-                selected={selected}
-                onSelect={setSelected}
-                onDragSlider={handleDragSlider}
-                onQuickAssignTarget={handleQuickAssignSliderTarget}
-                onToggleMute={(idx) => void handleToggleMute(idx)}
-                onTriggerButton={handleTriggerButton}
-              />
-            </div>
-
-            {selected.kind === "slider" ? (
-              <SliderInspector
-                channel={safeSlider}
-                sessions={snapshot.sessions}
-                onChange={handleUpdateSlider}
-                onToggleMute={() => void handleToggleMute(safeSlider.index)}
-                onRefreshSessions={() => void backend.refreshSessions()}
-              />
-            ) : (
-              <MacroInspector
-                button={safeButton}
-                sliderCount={config.hardware.slider_count}
-                profiles={config.profiles}
-                onChange={handleUpdateButton}
-                onTestFire={() => {
-                  handleTriggerButton(selected.index, true);
-                  window.setTimeout(
-                    () => handleTriggerButton(selected.index, false),
-                    130
-                  );
-                }}
-              />
-            )}
-          </>
-        )}
-      </main>
+              {drawerOpen && (
+                <div className="docked-drawer">
+                  {selected.kind === "slider" ? (
+                    <SliderInspector
+                      channel={safeSlider}
+                      sessions={snapshot.sessions}
+                      onChange={handleUpdateSlider}
+                      onToggleMute={() => void handleToggleMute(safeSlider.index)}
+                      onRefreshSessions={() => void backend.refreshSessions()}
+                      onClose={() => setDrawerOpen(false)}
+                    />
+                  ) : (
+                    <MacroInspector
+                      button={safeButton}
+                      sliderCount={config.hardware.slider_count}
+                      profiles={config.profiles}
+                      onChange={handleUpdateButton}
+                      onTestFire={() => {
+                        handleTriggerButton(selected.index, true);
+                        window.setTimeout(
+                          () => handleTriggerButton(selected.index, false),
+                          130
+                        );
+                      }}
+                      onClose={() => setDrawerOpen(false)}
+                    />
+                  )}
+                </div>
+              )}
+            </>
+          )}
+        </main>
+      </div>
     </div>
   );
 };

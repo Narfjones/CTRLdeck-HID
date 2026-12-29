@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Play, Plus, Trash2 } from "lucide-react";
+import { Play, Plus, Trash2, X } from "lucide-react";
 import type {
   KeyStep,
   MacroAction,
@@ -14,6 +14,7 @@ interface MacroInspectorProps {
   profiles: Profile[];
   onChange: (updated: MacroButtonConfig) => void;
   onTestFire: () => void;
+  onClose: () => void;
 }
 
 function formatKeyEvent(e: KeyboardEvent): string[] {
@@ -99,6 +100,7 @@ export const MacroInspector: React.FC<MacroInspectorProps> = ({
   profiles,
   onChange,
   onTestFire,
+  onClose,
 }) => {
   const [recording, setRecording] = useState(false);
 
@@ -142,12 +144,24 @@ export const MacroInspector: React.FC<MacroInspectorProps> = ({
   return (
     <aside className="inspector-pane" aria-label="Macro Key Settings">
       <div className="inspector-header">
-        <div>
-          <h3 className="inspector-title">Key {button.index + 1}</h3>
+        <h3 className="inspector-title">
+          KEY {String(button.index + 1).padStart(2, "0")} ·{" "}
+          {button.label.toUpperCase()}
+        </h3>
+        <div className="inspector-header-actions">
+          <button type="button" className="btn btn-sm" onClick={onTestFire}>
+            <Play size={11} /> Test
+          </button>
+          <button
+            type="button"
+            className="drawer-close-btn"
+            onClick={onClose}
+            aria-label="Close drawer"
+            title="Close drawer (Esc)"
+          >
+            <X size={14} />
+          </button>
         </div>
-        <button type="button" className="btn btn-sm" onClick={onTestFire}>
-          <Play size={12} /> Test
-        </button>
       </div>
 
       <div className="inspector-scroll">
@@ -280,7 +294,7 @@ export const MacroInspector: React.FC<MacroInspectorProps> = ({
                   />
                   <input
                     className="input mono"
-                    style={{ width: 78 }}
+                    style={{ width: 74 }}
                     type="number"
                     min={0}
                     max={5000}
@@ -315,7 +329,7 @@ export const MacroInspector: React.FC<MacroInspectorProps> = ({
                       setAction({ type: "key_sequence", steps });
                     }}
                   >
-                    <Trash2 size={13} />
+                    <Trash2 size={12} />
                   </button>
                 </div>
               ))}

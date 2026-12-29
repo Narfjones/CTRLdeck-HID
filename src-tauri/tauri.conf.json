@@ -13,12 +13,12 @@
     "windows": [
       {
         "title": "CTRLdeck",
-        "width": 1240,
-        "height": 760,
-        "minWidth": 960,
-        "minHeight": 640,
+        "width": 1060,
+        "height": 580,
+        "minWidth": 720,
+        "minHeight": 480,
         "resizable": true,
-        "backgroundColor": "#0F1115"
+        "backgroundColor": "#0D0F14"
       }
     ],
     "security": {

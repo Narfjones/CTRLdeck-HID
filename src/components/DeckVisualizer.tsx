@@ -20,7 +20,7 @@ interface DeckVisualizerProps {
   sliderCount: number;
   buttonCount: number;
   snapshot: RuntimeSnapshot;
-  selected: SelectedItem;
+  selected: SelectedItem | null;
   onSelect: (item: SelectedItem) => void;
   onDragSlider: (index: number, raw01: number) => void;
   onQuickAssignTarget: (index: number, target: AudioTarget) => void;
@@ -99,7 +99,7 @@ const FaderUnit: React.FC<FaderUnitProps> = ({
     const el = trackRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
-    const pad = 10;
+    const pad = 11;
     const usable = Math.max(1, rect.height - pad * 2);
     const ratioFromTop = (clientY - rect.top - pad) / usable;
     const desiredPos01 = Math.max(0, Math.min(1, 1 - ratioFromTop));
@@ -109,7 +109,6 @@ const FaderUnit: React.FC<FaderUnitProps> = ({
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     e.stopPropagation();
-    onSelect();
     draggingRef.current = true;
     e.currentTarget.setPointerCapture(e.pointerId);
     updateFromClientY(e.clientY);
@@ -202,9 +201,11 @@ const FaderUnit: React.FC<FaderUnitProps> = ({
     0,
     Math.min(1, channel.dsp.inverted ? 1 - raw01 : raw01)
   );
-  const capBottom = `calc(10px + (100% - 20px) * ${pos01})`;
+  const capBottom = `calc(11px + (100% - 22px) * ${pos01})`;
   const fillHeight = pos01 <= 0.002 ? "0px" : capBottom;
-  const vuPct = Math.round(Math.max(0, Math.min(1, peak01)) * 100);
+  const vuPct = channel.muted
+    ? 0
+    : Math.round(Math.max(0, Math.min(1, peak01)) * 100);
 
   return (
     <div
@@ -214,17 +215,16 @@ const FaderUnit: React.FC<FaderUnitProps> = ({
       onClick={onSelect}
       role="group"
       aria-label={`Fader ${channel.index + 1} ${channel.label}`}
+      title="Click to edit fader"
     >
       <div className="fader-head">
         <div className="fader-ch-name">{channel.label}</div>
-        <div className="fader-pct">{channel.muted ? "Muted" : `${pct}%`}</div>
+        <div className="lcd-readout">
+          {channel.muted ? "MUTE" : `${pct}%`}
+        </div>
       </div>
 
       <div className="fader-mechanics">
-        <div className="vu-meter" aria-hidden="true">
-          <div className="vu-fill" style={{ height: `${vuPct}%` }} />
-        </div>
-
         <div
           ref={trackRef}
           className="fader-track-wrap"
@@ -234,26 +234,30 @@ const FaderUnit: React.FC<FaderUnitProps> = ({
           onPointerCancel={handlePointerUp}
         >
           <div className="fader-ticks" aria-hidden="true">
-            {Array.from({ length: 9 }).map((_, idx) => (
+            {Array.from({ length: 11 }).map((_, idx) => (
               <span key={idx} className="fader-tick" />
             ))}
           </div>
 
           <div className="fader-slot">
-            <div
-              className="fader-slot-fill"
-              style={{ height: fillHeight }}
-            />
+            <div className="fader-slot-fill" style={{ height: fillHeight }} />
           </div>
 
-          <div
-            className="fader-cap"
-            style={{
-              bottom: capBottom,
-            }}
-          >
+          <div className="fader-cap" style={{ bottom: capBottom }}>
+            <span className="fader-cap-groove" />
             <span className="fader-cap-slit" />
+            <span className="fader-cap-groove" />
           </div>
+        </div>
+
+        {/* Classic Winamp Stepped LED Ladder Meter */}
+        <div className="vu-meter" aria-hidden="true">
+          <div className="vu-track-gradient" />
+          <div
+            className="vu-unlit-cover"
+            style={{ height: `${100 - vuPct}%` }}
+          />
+          <div className="vu-segments-mask" />
         </div>
       </div>
 
@@ -325,8 +329,8 @@ const FaderUnit: React.FC<FaderUnitProps> = ({
           onToggleMute();
         }}
       >
-        {channel.muted ? <VolumeX size={12} /> : <Volume2 size={12} />}
-        <span>{channel.muted ? "Muted" : "Mute"}</span>
+        {channel.muted ? <VolumeX size={11} /> : <Volume2 size={11} />}
+        <span>{channel.muted ? "MUTED" : "MUTE"}</span>
       </button>
     </div>
   );
@@ -347,13 +351,14 @@ const MacroKeycap: React.FC<MacroKeycapProps> = ({
   onSelect,
   onPress,
 }) => {
+  const hasAction = button.action.type !== "none";
   return (
     <div
       role="button"
       tabIndex={0}
       className={`macro-keycap ${selected ? "selected" : ""} ${
         pressed ? "pressed" : ""
-      }`}
+      } ${hasAction ? "assigned" : ""}`}
       onClick={onSelect}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
@@ -365,22 +370,32 @@ const MacroKeycap: React.FC<MacroKeycapProps> = ({
         onPress(true);
         window.setTimeout(() => onPress(false), 120);
       }}
+      title="Click to edit key · Double-click to test"
     >
       <div className="keycap-top">
-        <span className="keycap-index">{button.index + 1}</span>
-        <button
-          type="button"
-          className="keycap-fire-btn"
-          aria-label={`Test Key ${button.index + 1}`}
-          title="Test key"
-          onClick={(e) => {
-            e.stopPropagation();
-            onPress(true);
-            window.setTimeout(() => onPress(false), 120);
-          }}
-        >
-          <Play size={9} fill="currentColor" />
-        </button>
+        <span className="keycap-index">
+          {String(button.index + 1).padStart(2, "0")}
+        </span>
+        <div className="keycap-top-right">
+          <button
+            type="button"
+            className="keycap-fire-btn"
+            aria-label={`Test Key ${button.index + 1}`}
+            title="Test key"
+            onClick={(e) => {
+              e.stopPropagation();
+              onPress(true);
+              window.setTimeout(() => onPress(false), 120);
+            }}
+          >
+            <Play size={8} fill="currentColor" />
+          </button>
+          <span
+            className={`keycap-pip ${
+              pressed ? "lit-live" : selected ? "lit-selected" : hasAction ? "lit-ready" : ""
+            }`}
+          />
+        </div>
       </div>
       <div className="keycap-body">
         <div className="keycap-label">{button.label}</div>
@@ -413,9 +428,6 @@ export const DeckVisualizer: React.FC<DeckVisualizerProps> = ({
     <section className="deck-chassis" aria-label="Controller Deck">
       <div className={`chassis-layout ${layoutClass}`}>
         <div className="chassis-bay">
-          <div className="bay-label">
-            <span>Macro Keys</span>
-          </div>
           <div className={`macro-grid ${macroCols}`}>
             {activeButtons.map((btn) => {
               const isPressed =
@@ -425,7 +437,7 @@ export const DeckVisualizer: React.FC<DeckVisualizerProps> = ({
                   key={btn.index}
                   button={btn}
                   selected={
-                    selected.kind === "button" && selected.index === btn.index
+                    selected?.kind === "button" && selected.index === btn.index
                   }
                   pressed={isPressed}
                   onSelect={() => onSelect({ kind: "button", index: btn.index })}
@@ -436,10 +448,7 @@ export const DeckVisualizer: React.FC<DeckVisualizerProps> = ({
           </div>
         </div>
 
-        <div className="chassis-bay">
-          <div className="bay-label">
-            <span>Faders</span>
-          </div>
+        <div className="chassis-bay faders-bay">
           <div className={`faders-grid cols-${sliderCount}`}>
             {activeSliders.map((ch) => {
               const rt = snapshot.sliders[ch.index] ?? {
@@ -456,7 +465,7 @@ export const DeckVisualizer: React.FC<DeckVisualizerProps> = ({
                   volume01={rt.volume_01}
                   peak01={rt.peak_01}
                   selected={
-                    selected.kind === "slider" && selected.index === ch.index
+                    selected?.kind === "slider" && selected.index === ch.index
                   }
                   onSelect={() => onSelect({ kind: "slider", index: ch.index })}
                   onDrag={(v) => onDragSlider(ch.index, v)}

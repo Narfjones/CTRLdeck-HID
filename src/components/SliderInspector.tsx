@@ -12,6 +12,7 @@ interface SliderInspectorProps {
   onChange: (updated: SliderChannelConfig) => void;
   onToggleMute: () => void;
   onRefreshSessions: () => void;
+  onClose: () => void;
 }
 
 function targetKey(t: AudioTarget): string {
@@ -45,6 +46,7 @@ export const SliderInspector: React.FC<SliderInspectorProps> = ({
   onChange,
   onToggleMute,
   onRefreshSessions,
+  onClose,
 }) => {
   const [customExe, setCustomExe] = useState("");
 
@@ -107,23 +109,35 @@ export const SliderInspector: React.FC<SliderInspectorProps> = ({
   return (
     <aside className="inspector-pane" aria-label="Fader Settings">
       <div className="inspector-header">
-        <div>
-          <h3 className="inspector-title">Fader {channel.index + 1}</h3>
+        <h3 className="inspector-title">
+          FADER {channel.index + 1} · {channel.label.toUpperCase()}
+        </h3>
+        <div className="inspector-header-actions">
+          <button
+            type="button"
+            className={`btn btn-sm ${channel.muted ? "btn-danger" : ""}`}
+            onClick={onToggleMute}
+            title={channel.muted ? "Unmute fader" : "Mute fader"}
+          >
+            {channel.muted ? <VolumeX size={12} /> : <Volume2 size={12} />}
+            <span>{channel.muted ? "Muted" : "Mute"}</span>
+          </button>
+          <button
+            type="button"
+            className="drawer-close-btn"
+            onClick={onClose}
+            aria-label="Close drawer"
+            title="Close drawer (Esc)"
+          >
+            <X size={14} />
+          </button>
         </div>
-        <button
-          type="button"
-          className={`btn btn-sm ${channel.muted ? "btn-danger" : ""}`}
-          onClick={onToggleMute}
-        >
-          {channel.muted ? <VolumeX size={13} /> : <Volume2 size={13} />}
-          <span>{channel.muted ? "Muted" : "Mute"}</span>
-        </button>
       </div>
 
       <div className="inspector-scroll">
         <div className="panel-section">
           <div className="field-col">
-            <label className="field-caption" htmlFor="fader-label-input">
+            <label className="section-label" htmlFor="fader-label-input">
               Label
             </label>
             <input
@@ -138,42 +152,6 @@ export const SliderInspector: React.FC<SliderInspectorProps> = ({
 
         <div className="panel-section">
           <div className="section-label">
-            <span>Assigned Audio</span>
-          </div>
-
-          <div className="target-list">
-            {channel.targets.length === 0 ? (
-              <div className="empty-hint">
-                Pick an app or system target below.
-              </div>
-            ) : (
-              channel.targets.map((target, idx) => {
-                const info = targetTitle(target);
-                return (
-                  <div key={idx} className="target-row">
-                    <div className="target-row-main">
-                      <span className="target-row-title">{info.title}</span>
-                      {info.sub && (
-                        <span className="target-row-sub">{info.sub}</span>
-                      )}
-                    </div>
-                    <button
-                      type="button"
-                      className="icon-remove-btn"
-                      onClick={() => removeTarget(idx)}
-                      aria-label={`Remove ${info.title}`}
-                    >
-                      <X size={14} />
-                    </button>
-                  </div>
-                );
-              })
-            )}
-          </div>
-        </div>
-
-        <div className="panel-section">
-          <div className="section-label">
             <span>Running Apps</span>
             <button
               type="button"
@@ -181,14 +159,13 @@ export const SliderInspector: React.FC<SliderInspectorProps> = ({
               onClick={onRefreshSessions}
               title="Refresh running apps"
             >
-              <RefreshCw size={12} /> Refresh
+              <RefreshCw size={11} /> Refresh
             </button>
           </div>
 
           {appSessions.length === 0 ? (
             <div className="empty-hint">
-              No active audio apps detected yet. Play audio in an app and click
-              Refresh.
+              No active audio apps yet. Play audio in an app and click Refresh.
             </div>
           ) : (
             <div className="app-picker-grid">
@@ -206,11 +183,11 @@ export const SliderInspector: React.FC<SliderInspectorProps> = ({
                     className={`app-pill ${isSelected ? "selected" : ""}`}
                     onClick={() => toggleTarget(target)}
                   >
-                    {isSelected ? (
-                      <Check size={11} />
-                    ) : (
-                      s.active && <span className="live-dot" />
-                    )}
+                    <span
+                      className={`pill-led ${
+                        isSelected ? "on" : s.active ? "active" : ""
+                      }`}
+                    />
                     <span>{s.display_name}</span>
                   </button>
                 );
@@ -226,7 +203,7 @@ export const SliderInspector: React.FC<SliderInspectorProps> = ({
               onChange={(e) => setCustomExe(e.target.value)}
             />
             <button type="submit" className="btn btn-sm">
-              <Plus size={13} /> Add
+              <Plus size={12} /> Add
             </button>
           </form>
         </div>
@@ -254,9 +231,42 @@ export const SliderInspector: React.FC<SliderInspectorProps> = ({
         </div>
 
         <div className="panel-section">
+          <div className="section-label">
+            <span>Assigned Audio</span>
+          </div>
+          <div className="target-list">
+            {channel.targets.length === 0 ? (
+              <div className="empty-hint">Nothing assigned to this fader.</div>
+            ) : (
+              channel.targets.map((target, idx) => {
+                const info = targetTitle(target);
+                return (
+                  <div key={idx} className="target-row">
+                    <div className="target-row-main">
+                      <span className="target-row-title">{info.title}</span>
+                      {info.sub && (
+                        <span className="target-row-sub">{info.sub}</span>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      className="icon-remove-btn"
+                      onClick={() => removeTarget(idx)}
+                      aria-label={`Remove ${info.title}`}
+                    >
+                      <X size={13} />
+                    </button>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
+
+        <div className="panel-section">
           <div className="toggle-row">
             <div>
-              <div className="toggle-title">Invert fader direction</div>
+              <div className="toggle-title">Invert Fader</div>
               <div className="toggle-desc">Flip top and bottom of travel</div>
             </div>
             <button
