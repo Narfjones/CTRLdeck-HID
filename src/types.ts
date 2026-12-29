@@ -150,6 +150,25 @@ export interface SliderRuntimeState {
   muted: boolean;
 }
 
+export interface NowPlayingInfo {
+  active: boolean;
+  playing: boolean;
+  title: string;
+  artist: string;
+  album: string;
+  source_app: string;
+  position_ms: number;
+  duration_ms: number;
+}
+
+export interface DiscordStatus {
+  running: boolean;
+  in_voice: boolean;
+  server_name: string;
+  channel_name: string;
+  screen_sharing: boolean;
+}
+
 export interface RuntimeSnapshot {
   status: DeviceStatus;
   sliders: SliderRuntimeState[];
@@ -157,4 +176,6 @@ export interface RuntimeSnapshot {
   sessions: AudioSessionInfo[];
   recent_macros: MacroExecutionEvent[];
   active_profile_id: string;
+  now_playing: NowPlayingInfo;
+  discord: DiscordStatus;
 }

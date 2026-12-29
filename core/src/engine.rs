@@ -13,6 +13,7 @@ use crate::audio::{create_platform_backend, AudioBackend, AudioSessionInfo};
 use crate::config::{AppConfig, AudioTarget};
 use crate::dsp::SliderFilter;
 use crate::macro_engine::{execute_macro_action, now_ms, InternalMacroEffect, MacroExecutionEvent};
+use crate::media::{DiscordStatus, MediaDiscordMonitor, MediaTransportAction, NowPlayingInfo};
 #[cfg(feature = "real-hid")]
 use crate::protocol::{
     is_raw_hid_usage_page, DEFAULT_USAGE, DEFAULT_USAGE_PAGE, KNOWN_PRO_MICRO_VIDS,
@@ -60,6 +61,8 @@ pub struct RuntimeSnapshot {
     pub sessions: Vec<AudioSessionInfo>,
     pub recent_macros: Vec<MacroExecutionEvent>,
     pub active_profile_id: String,
+    pub now_playing: NowPlayingInfo,
+    pub discord: DiscordStatus,
 }
 
 struct HotPathState {
@@ -99,6 +102,7 @@ pub struct PulseDeckEngine {
     config: RwLock<AppConfig>,
     explicit_apps_cache: RwLock<HashSet<String>>,
     audio: Box<dyn AudioBackend>,
+    media_monitor: MediaDiscordMonitor,
     hot: Mutex<HotPathState>,
     hid_connected: AtomicBool,
     simulator_mode: AtomicBool,
@@ -122,6 +126,7 @@ impl PulseDeckEngine {
             config: RwLock::new(cfg),
             explicit_apps_cache: RwLock::new(explicit_apps),
             audio,
+            media_monitor: MediaDiscordMonitor::new(),
             hot: Mutex::new(HotPathState::default()),
             hid_connected: AtomicBool::new(false),
             simulator_mode: AtomicBool::new(start_sim),
@@ -156,8 +161,9 @@ impl PulseDeckEngine {
         }
     }
 
-    /// Launch the background USB Raw HID reader thread (auto-reconnects & auto-detects model).
+    /// Launch the background USB Raw HID reader thread and media/Discord monitor.
     pub fn start_hid_worker(self: &Arc<Self>) {
+        self.media_monitor.start();
         let engine = Arc::clone(self);
         let _ = thread::Builder::new()
             .name("pulsedeck-hid-hotpath".into())
@@ -168,6 +174,11 @@ impl PulseDeckEngine {
 
     pub fn stop(&self) {
         self.shutdown.store(true, Ordering::SeqCst);
+        self.media_monitor.stop();
+    }
+
+    pub fn media_transport(&self, action: MediaTransportAction) {
+        self.media_monitor.transport(action);
     }
 
     pub fn get_config(&self) -> AppConfig {
@@ -537,6 +548,8 @@ impl PulseDeckEngine {
             sessions: self.audio.list_sessions(),
             recent_macros: hot.recent_macros.iter().cloned().collect(),
             active_profile_id: cfg.active_profile_id.clone(),
+            now_playing: self.media_monitor.now_playing(),
+            discord: self.media_monitor.discord(),
         }
     }
 }

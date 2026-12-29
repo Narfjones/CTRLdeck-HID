@@ -3,6 +3,7 @@ import { Mic, MicOff, PanelRightClose, PanelRightOpen, Plus } from "lucide-react
 import { backend, createDefaultConfig } from "./bridge";
 import { DeckVisualizer, type SelectedItem } from "./components/DeckVisualizer";
 import { MacroInspector } from "./components/MacroInspector";
+import { NowPlayingTicker } from "./components/NowPlayingTicker";
 import { SliderInspector } from "./components/SliderInspector";
 import {
   DEVICE_MODEL_SPECS,
@@ -393,6 +394,14 @@ export const App: React.FC = () => {
             </>
           )}
         </main>
+
+        {snapshot && (
+          <NowPlayingTicker
+            nowPlaying={snapshot.now_playing}
+            discord={snapshot.discord}
+            onTransport={(action) => void backend.mediaTransport(action)}
+          />
+        )}
       </div>
     </div>
   );

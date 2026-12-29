@@ -1,5 +1,7 @@
 use pulsedeck_core::audio::AudioSessionInfo;
-use pulsedeck_core::{AppConfig, DeviceModel, PulseDeckEngine, RuntimeSnapshot};
+use pulsedeck_core::{
+    AppConfig, DeviceModel, MediaTransportAction, PulseDeckEngine, RuntimeSnapshot,
+};
 use std::sync::Arc;
 use tauri::{
     menu::{Menu, MenuItem},
@@ -78,6 +80,18 @@ async fn trigger_button(
     Ok(())
 }
 
+#[tauri::command]
+async fn media_transport(state: State<'_, AppState>, action: String) -> Result<(), String> {
+    let cmd = match action.as_str() {
+        "play_pause" => MediaTransportAction::PlayPause,
+        "next" => MediaTransportAction::Next,
+        "prev" => MediaTransportAction::Prev,
+        other => return Err(format!("Unknown media transport action: {other}")),
+    };
+    state.engine.media_transport(cmd);
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let engine = PulseDeckEngine::new(None, false);
@@ -134,6 +148,7 @@ pub fn run() {
             simulate_connect_model,
             simulate_slider_move,
             trigger_button,
+            media_transport,
         ])
         .run(tauri::generate_context!())
         .expect("error while running PulseDeck Tauri application");

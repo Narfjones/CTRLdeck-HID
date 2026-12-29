@@ -687,6 +687,23 @@ class BrowserMockBackend {
       sessions: sessionsList,
       recent_macros: this.recentMacros,
       active_profile_id: this.config.active_profile_id,
+      now_playing: {
+        active: false,
+        playing: false,
+        title: "",
+        artist: "",
+        album: "",
+        source_app: "",
+        position_ms: 0,
+        duration_ms: 0,
+      },
+      discord: {
+        running: false,
+        in_voice: false,
+        server_name: "",
+        channel_name: "",
+        screen_sharing: false,
+      },
     };
   }
 }
@@ -757,5 +774,13 @@ export const backend = {
       return;
     }
     mockBackend.triggerButton(buttonIndex, pressed);
+  },
+
+  async mediaTransport(
+    action: "play_pause" | "next" | "prev"
+  ): Promise<void> {
+    if (isTauriRuntime()) {
+      await invoke("media_transport", { action });
+    }
   },
 };
