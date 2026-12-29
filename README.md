@@ -17,7 +17,7 @@ CTRLdeck is the desktop companion app for your CTRLdeck hardware mixer and macro
    - **macOS:** `CTRLdeck_x.x.x_aarch64.dmg`
 2. **Install & launch CTRLdeck.**
    > **Beta Note (Windows):** Because beta builds are not yet code-signed, Windows SmartScreen may show *"Windows protected your PC."* Click **More info → Run anyway** to continue installation.
-3. **Plug in your CTRLdeck via USB.** Your deck layout (`2×4`, `4×6`, `4×12`, or `6×12`) is detected automatically — no drivers, COM ports, or third-party audio software required.
+3. **Plug in your CTRLdeck via USB.** Your deck layout (`2×6`, `4×6`, `4×12`, or `6×12`) is detected automatically — no drivers, COM ports, or third-party audio software required.
 4. **Click any fader or macro key** to assign apps, audio devices, or custom actions in the slide-out drawer.
 
 ---
@@ -62,7 +62,7 @@ Plug in any CTRLdeck model and the interface automatically adapts to match your 
 
 | Model | Physical Faders | Macro Keys |
 | :--- | :---: | :---: |
-| **CTRLdeck 2×4** | 2 | 4 |
+| **CTRLdeck 2×6** | 2 | 6 |
 | **CTRLdeck 4×6** | 4 | 6 |
 | **CTRLdeck 4×12** | 4 | 12 |
 | **CTRLdeck 6×12** | 6 | 12 |

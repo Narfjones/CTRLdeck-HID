@@ -1,4 +1,4 @@
-//! Persistent configuration, dynamic hardware layout (2x4, 4x6, 4x12, 6x12), profiles, and macros.
+//! Persistent configuration, dynamic hardware layout (2x6, 4x6, 4x12, 6x12), profiles, and macros.
 
 use crate::dsp::{ResponseCurve, SliderDspConfig};
 use crate::protocol::{DeviceModel, MAX_BUTTONS, MAX_SLIDERS};
@@ -154,7 +154,7 @@ pub struct Profile {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct HardwareConfig {
-    /// Active hardware model (`2x4`, `4x6`, `4x12`, `6x12`) — updated automatically from HID reports!
+    /// Active hardware model (`2x6`, `4x6`, `4x12`, `6x12`) — updated automatically from HID reports!
     pub model: DeviceModel,
     /// Derived active physical slider count (2, 4, or 6)
     pub slider_count: u8,
@@ -243,7 +243,7 @@ impl AppConfig {
     }
 
     /// Sync derived counts from `hardware.model` and ensure every profile always has all
-    /// 6 slider slots and 12 macro slots allocated so switching between 2x4 / 4x6 / 4x12 / 6x12
+    /// 6 slider slots and 12 macro slots allocated so switching between 2x6 / 4x6 / 4x12 / 6x12
     /// never loses saved bindings.
     pub fn normalize(&mut self) {
         self.hardware.slider_count = self.hardware.model.slider_count();

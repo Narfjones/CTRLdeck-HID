@@ -5,7 +5,7 @@
 //!        │  (blocking USB interrupt read — zero polling sleep)
 //!        ▼
 //!   [HidInputReport::parse]  (~0.1 µs, zero heap allocations)
-//!        │  ├─► Dynamic model detection (`2x4`, `4x6`, `4x12`, `6x12`) from HID header
+//!        │  ├─► Dynamic model detection (`2x6`, `4x6`, `4x12`, `6x12`) from HID header
 //!        ├─► [SliderFilter::process] -> [AudioBackend::set_target_volume]  (~50-200 µs cached COM)
 //!        └─► [Button Rising Edge]    -> [MacroEngine::execute]             (~100 µs Win32 SendInput)
 
@@ -265,7 +265,7 @@ impl PulseDeckEngine {
         self.simulator_mode.store(enabled, Ordering::Relaxed);
     }
 
-    /// Simulate hot-plugging a different PulseDeck hardware model (`2x4`, `4x6`, `4x12`, `6x12`)
+    /// Simulate hot-plugging a different PulseDeck hardware model (`2x6`, `4x6`, `4x12`, `6x12`)
     /// by sending a real v2 binary Raw HID heartbeat packet through the auto-detection pipeline!
     pub fn simulate_connect_model(&self, model: DeviceModel) -> AppConfig {
         let report = {
@@ -355,7 +355,7 @@ impl PulseDeckEngine {
     }
 
     /// ULTRA-LOW-LATENCY HOT PATH: processes one incoming Raw HID packet end-to-end,
-    /// including zero-setup dynamic hardware model detection (`2x4`, `4x6`, `4x12`, `6x12`).
+    /// including zero-setup dynamic hardware model detection (`2x6`, `4x6`, `4x12`, `6x12`).
     pub fn handle_hid_report(&self, report: HidInputReport) {
         let t0 = Instant::now();
         self.packets_received.fetch_add(1, Ordering::Relaxed);
@@ -760,11 +760,11 @@ mod tests {
         let _ = std::fs::remove_file(&tmp_cfg);
         let engine = PulseDeckEngine::new(Some(tmp_cfg.clone()), true);
 
-        // Plug in 2x4 device
-        let cfg_2x4 = engine.simulate_connect_model(DeviceModel::Model2x4);
-        assert_eq!(cfg_2x4.hardware.model, DeviceModel::Model2x4);
-        assert_eq!(cfg_2x4.hardware.slider_count, 2);
-        assert_eq!(cfg_2x4.hardware.button_count, 4);
+        // Plug in 2x6 device
+        let cfg_2x6 = engine.simulate_connect_model(DeviceModel::Model2x6);
+        assert_eq!(cfg_2x6.hardware.model, DeviceModel::Model2x6);
+        assert_eq!(cfg_2x6.hardware.slider_count, 2);
+        assert_eq!(cfg_2x6.hardware.button_count, 6);
 
         // Hot-swap to 6x12 device -> should auto-detect 6 sliders & 12 keys immediately
         let cfg_6x12 = engine.simulate_connect_model(DeviceModel::Model6x12);

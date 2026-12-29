@@ -451,7 +451,7 @@ body,
   align-items: stretch;
 }
 
-.chassis-layout.layout-2x4 {
+.chassis-layout.layout-2x6 {
   grid-template-columns: minmax(200px, 0.95fr) minmax(220px, 1.05fr);
 }
 
@@ -469,7 +469,7 @@ body,
 
 @media (max-width: 780px) {
   .chassis-layout,
-  .chassis-layout.layout-2x4,
+  .chassis-layout.layout-2x6,
   .chassis-layout.layout-4x6,
   .chassis-layout.layout-4x12,
   .chassis-layout.layout-6x12 {

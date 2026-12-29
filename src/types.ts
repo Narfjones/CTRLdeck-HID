@@ -1,6 +1,6 @@
 export type ThemePreset = "logitech" | "razer" | "redragon";
 
-export type DeviceModel = "2x4" | "4x6" | "4x12" | "6x12";
+export type DeviceModel = "2x6" | "4x6" | "4x12" | "6x12";
 
 export type NoiseReduction = "low" | "default" | "high";
 
@@ -10,7 +10,7 @@ export const DEVICE_MODEL_SPECS: Record<
   DeviceModel,
   { sliders: number; buttons: number; name: string; subtitle: string }
 > = {
-  "2x4": { sliders: 2, buttons: 4, name: "2x4", subtitle: "2 Sliders · 4 Keys" },
+  "2x6": { sliders: 2, buttons: 6, name: "2x6", subtitle: "2 Sliders · 6 Keys" },
   "4x6": { sliders: 4, buttons: 6, name: "4x6", subtitle: "4 Sliders · 6 Keys" },
   "4x12": { sliders: 4, buttons: 12, name: "4x12", subtitle: "4 Sliders · 12 Keys" },
   "6x12": { sliders: 6, buttons: 12, name: "6x12", subtitle: "6 Sliders · 12 Keys" },

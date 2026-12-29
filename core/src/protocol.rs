@@ -1,7 +1,7 @@
 //! Fixed-size, zero-allocation binary Raw HID report protocol (v2) for Arduino Pro Micro (ATmega32U4).
 //!
-//! Supports dynamic hardware auto-detection for all 4 PulseDeck layouts:
-//!   - 2x4  (2 sliders,  4 macro keys)  -> DeviceModel::Model2x4  (id = 1)
+//! Supports dynamic hardware auto-detection for all 4 CTRLdeck layouts:
+//!   - 2x6  (2 sliders,  6 macro keys)  -> DeviceModel::Model2x6  (id = 1)
 //!   - 4x6  (4 sliders,  6 macro keys)  -> DeviceModel::Model4x6  (id = 2)
 //!   - 4x12 (4 sliders, 12 macro keys)  -> DeviceModel::Model4x12 (id = 3)
 //!   - 6x12 (6 sliders, 12 macro keys)  -> DeviceModel::Model6x12 (id = 4)
@@ -12,7 +12,7 @@
 //!   [2]      PROTOCOL_VERSION = 0x02 (v1 also accepted for backwards compatibility)
 //!   [3]      FLAGS (bit 0: heartbeat, bit 1: calibration mode, bit 2: hardware ID pins used)
 //!   [4]      SLIDER_COUNT (2, 4, or 6)
-//!   [5]      BUTTON_COUNT (4, 6, or 12)
+//!   [5]      BUTTON_COUNT (6 or 12)
 //!   [6..8]   BUTTON_MASK (u16 LE: bit i = 1 means macro key i is pressed)
 //!   [8..10]  SLIDER_0 (u16 LE: 0..=65535)
 //!   [10..12] SLIDER_1 (u16 LE)
@@ -54,11 +54,11 @@ pub const fn is_raw_hid_usage_page(usage_page: u16) -> bool {
         || usage_page == 0
 }
 
-/// Supported PulseDeck hardware configurations detected dynamically from HID reports.
+/// Supported CTRLdeck hardware configurations detected dynamically from HID reports.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum DeviceModel {
-    #[serde(rename = "2x4")]
-    Model2x4,
+    #[serde(rename = "2x6", alias = "2x4")]
+    Model2x6,
     #[serde(rename = "4x6")]
     Model4x6,
     #[serde(rename = "4x12")]
@@ -77,7 +77,7 @@ impl DeviceModel {
     #[inline]
     pub const fn slider_count(self) -> u8 {
         match self {
-            Self::Model2x4 => 2,
+            Self::Model2x6 => 2,
             Self::Model4x6 => 4,
             Self::Model4x12 => 4,
             Self::Model6x12 => 6,
@@ -87,7 +87,7 @@ impl DeviceModel {
     #[inline]
     pub const fn button_count(self) -> u8 {
         match self {
-            Self::Model2x4 => 4,
+            Self::Model2x6 => 6,
             Self::Model4x6 => 6,
             Self::Model4x12 => 12,
             Self::Model6x12 => 12,
@@ -97,18 +97,18 @@ impl DeviceModel {
     #[inline]
     pub const fn label(self) -> &'static str {
         match self {
-            Self::Model2x4 => "2x4",
+            Self::Model2x6 => "2x6",
             Self::Model4x6 => "4x6",
             Self::Model4x12 => "4x12",
             Self::Model6x12 => "6x12",
         }
     }
 
-    /// Resolve the closest canonical PulseDeck model from firmware-reported slider & button counts.
+    /// Resolve the closest canonical CTRLdeck model from firmware-reported slider & button counts.
     #[inline]
     pub const fn from_counts(sliders: u8, buttons: u8) -> Self {
         match (sliders, buttons) {
-            (0..=2, _) => Self::Model2x4,
+            (0..=2, _) => Self::Model2x6,
             (3..=4, 0..=6) => Self::Model4x6,
             (3..=4, _) => Self::Model4x12,
             _ => Self::Model6x12,
@@ -359,7 +359,7 @@ mod tests {
 
     #[test]
     fn resolves_all_four_device_models() {
-        assert_eq!(DeviceModel::from_counts(2, 4), DeviceModel::Model2x4);
+        assert_eq!(DeviceModel::from_counts(2, 6), DeviceModel::Model2x6);
         assert_eq!(DeviceModel::from_counts(4, 6), DeviceModel::Model4x6);
         assert_eq!(DeviceModel::from_counts(4, 12), DeviceModel::Model4x12);
         assert_eq!(DeviceModel::from_counts(6, 12), DeviceModel::Model6x12);
@@ -371,8 +371,8 @@ mod tests {
             version: PROTOCOL_VERSION,
             flags: 1,
             slider_count: 2,
-            button_count: 4,
-            button_mask: 0x000F,
+            button_count: 6,
+            button_mask: 0x003F,
             sliders: [1000, 2000, 0, 0, 0, 0],
             sequence: 99,
         };
@@ -382,7 +382,7 @@ mod tests {
         with_id[1..].copy_from_slice(&encoded);
         let decoded = HidInputReport::parse(&with_id).expect("handles report ID 0");
         assert_eq!(report, decoded);
-        assert_eq!(decoded.detected_model(), DeviceModel::Model2x4);
+        assert_eq!(decoded.detected_model(), DeviceModel::Model2x6);
         assert!(decoded.is_heartbeat());
     }
 

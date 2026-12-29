@@ -17,13 +17,13 @@
  *   2. AVR ADC Prescaler 32 (~26 us/read vs 112 us default) -> scans all sliders in <0.6 ms
  *   3. Zero delay() calls (replaces delay(10) / delay(20) / Serial.flush())
  *   4. Change-driven immediate binary transmit (64 bytes, 16-bit sliders + 12-bit key mask)
- *   5. Dynamically announces 2x4, 4x6, 4x12, or 6x12 so the CTRLdeck desktop app auto-adapts!
+ *   5. Dynamically announces 2x6, 4x6, 4x12, or 6x12 so the CTRLdeck desktop app auto-adapts!
  */
 
 #include <HID-Project.h>
 
 // ===================== MODEL SELECTION =====================
-#define MODEL_2X4  1   // 2 Sliders,  4 Macro Keys (2x2 matrix: Rows D9-D8, Cols D2-D3)
+#define MODEL_2X6  1   // 2 Sliders,  6 Macro Keys (3x2 matrix: Rows D9-D7, Cols D2-D3) — CTRLDeck-6x2
 #define MODEL_4X6  2   // 4 Sliders,  6 Macro Keys (3x2 matrix: Rows D9-D7, Cols D2-D3) — CTRLDeck-6x4
 #define MODEL_4X12 3   // 4 Sliders, 12 Macro Keys (3x4 matrix: Rows D9-D7, Cols D2-D5) — CTRLDeck-12x4
 #define MODEL_6X12 4   // 6 Sliders, 12 Macro Keys (3x4 matrix: Rows D9-D7, Cols D2-D5, Sliders A0-A3,A7,A10)
@@ -32,8 +32,8 @@
 #define DEVICE_MODEL MODEL_4X12
 
 // Option B: Set to 1 to read 2 solder-jumper pins (D14/D15) at boot so ONE firmware
-//           automatically identifies 2x4, 4x6, 4x12, or 6x12 PCBs!
-//           (D14=OPEN,D15=OPEN -> 2x4 | GND,OPEN -> 4x6 | OPEN,GND -> 4x12 | GND,GND -> 6x12)
+//           automatically identifies 2x6, 4x6, 4x12, or 6x12 PCBs!
+//           (D14=OPEN,D15=OPEN -> 2x6 | GND,OPEN -> 4x6 | OPEN,GND -> 4x12 | GND,GND -> 6x12)
 #define USE_HARDWARE_ID_PINS 0
 const uint8_t ID_PIN_0 = 14;
 const uint8_t ID_PIN_1 = 15;
@@ -99,15 +99,15 @@ static void resolveHardwareModel() {
   delayMicroseconds(50);
   uint8_t b0 = (digitalRead(ID_PIN_0) == LOW) ? 1 : 0;
   uint8_t b1 = (digitalRead(ID_PIN_1) == LOW) ? 1 : 0;
-  model = ((b1 << 1) | b0) + 1; // 1=2x4, 2=4x6, 3=4x12, 4=6x12
+  model = ((b1 << 1) | b0) + 1; // 1=2x6, 2=4x6, 3=4x12, 4=6x12
   hwFlags |= 0x04;
 #endif
 
   switch (model) {
-    case MODEL_2X4:
+    case MODEL_2X6:
       activeSliderCount = 2;
-      activeButtonCount = 4;
-      activeRows = 2;
+      activeButtonCount = 6;
+      activeRows = 3;
       activeCols = 2;
       break;
     case MODEL_4X6:
