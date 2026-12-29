@@ -8,7 +8,9 @@ use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+const WINDOWS_TO_UNIX_EPOCH_100NS: i64 = 116_444_736_000_000_000;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NowPlayingInfo {
@@ -51,8 +53,70 @@ pub enum MediaTransportAction {
     Prev,
 }
 
+#[derive(Debug, Clone)]
+struct AnchoredNowPlaying {
+    info: NowPlayingInfo,
+    captured_at: Instant,
+    playback_rate: f64,
+}
+
+impl Default for AnchoredNowPlaying {
+    fn default() -> Self {
+        Self {
+            info: NowPlayingInfo::default(),
+            captured_at: Instant::now(),
+            playback_rate: 1.0,
+        }
+    }
+}
+
+fn clamp_playback_rate(rate: f64) -> f64 {
+    if rate.is_finite() && rate > 0.0 {
+        rate.clamp(0.25, 4.0)
+    } else {
+        1.0
+    }
+}
+
+/// Current UTC timestamp in Windows FILETIME / WinRT DateTime units (100-ns ticks since 1601-01-01).
+pub fn current_windows_time_100ns() -> i64 {
+    let unix = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default();
+    WINDOWS_TO_UNIX_EPOCH_100NS
+        .saturating_add((unix.as_secs() as i64).saturating_mul(10_000_000))
+        .saturating_add((unix.subsec_nanos() as i64) / 100)
+}
+
+/// Compute the live playback position in milliseconds from a Windows GSMTC timeline snapshot.
+/// Windows media sessions only push `Position` on play/pause/seek and expect consumers to
+/// advance from `LastUpdatedTime` using `PlaybackRate` while playing.
+pub fn compute_live_position_ms(
+    reported_pos_ms: u64,
+    duration_ms: u64,
+    last_updated_100ns: i64,
+    now_100ns: i64,
+    playing: bool,
+    playback_rate: f64,
+) -> u64 {
+    let mut pos = reported_pos_ms;
+    if playing && last_updated_100ns > 0 && now_100ns > last_updated_100ns {
+        let elapsed_ms = ((now_100ns - last_updated_100ns) / 10_000) as f64;
+        // Ignore obviously bogus or day-old stale timestamps
+        if elapsed_ms < 86_400_000.0 {
+            let rate = clamp_playback_rate(playback_rate);
+            pos = pos.saturating_add((elapsed_ms * rate).round() as u64);
+        }
+    }
+    if duration_ms > 0 {
+        pos.min(duration_ms)
+    } else {
+        pos
+    }
+}
+
 pub struct MediaDiscordMonitor {
-    now_playing: Arc<RwLock<NowPlayingInfo>>,
+    now_playing: Arc<RwLock<AnchoredNowPlaying>>,
     discord: Arc<RwLock<DiscordStatus>>,
     shutdown: Arc<AtomicBool>,
 }
@@ -60,7 +124,7 @@ pub struct MediaDiscordMonitor {
 impl MediaDiscordMonitor {
     pub fn new() -> Self {
         Self {
-            now_playing: Arc::new(RwLock::new(NowPlayingInfo::default())),
+            now_playing: Arc::new(RwLock::new(AnchoredNowPlaying::default())),
             discord: Arc::new(RwLock::new(DiscordStatus::default())),
             shutdown: Arc::new(AtomicBool::new(false)),
         }
@@ -83,7 +147,21 @@ impl MediaDiscordMonitor {
     }
 
     pub fn now_playing(&self) -> NowPlayingInfo {
-        self.now_playing.read().clone()
+        let guard = self.now_playing.read();
+        let mut info = guard.info.clone();
+        if info.active && info.playing {
+            let elapsed_ms = guard.captured_at.elapsed().as_millis() as f64;
+            let rate = clamp_playback_rate(guard.playback_rate);
+            let live = info
+                .position_ms
+                .saturating_add((elapsed_ms * rate).round() as u64);
+            info.position_ms = if info.duration_ms > 0 {
+                live.min(info.duration_ms)
+            } else {
+                live
+            };
+        }
+        info
     }
 
     pub fn discord(&self) -> DiscordStatus {
@@ -206,8 +284,16 @@ pub fn parse_discord_window_title(title: &str) -> (String, String) {
 }
 
 #[cfg(target_os = "windows")]
+struct PolledMediaSample {
+    info: NowPlayingInfo,
+    raw_pos_ms: u64,
+    last_updated_100ns: i64,
+    playback_rate: f64,
+}
+
+#[cfg(target_os = "windows")]
 fn run_monitor_loop(
-    now_playing: Arc<RwLock<NowPlayingInfo>>,
+    now_playing: Arc<RwLock<AnchoredNowPlaying>>,
     discord: Arc<RwLock<DiscordStatus>>,
     shutdown: Arc<AtomicBool>,
 ) {
@@ -216,10 +302,63 @@ fn run_monitor_loop(
     unsafe {
         let com_ok = CoInitializeEx(None, COINIT_MULTITHREADED).is_ok();
         let mut tick: u32 = 0;
+        let mut prev_fallback_sig: Option<(String, String, u64, u64)> = None;
+        let mut fallback_anchor = Instant::now();
 
         while !shutdown.load(Ordering::Relaxed) {
-            let np = poll_windows_gsmtc().unwrap_or_default();
-            *now_playing.write() = np;
+            let anchored = match poll_windows_gsmtc() {
+                Some(mut sample) => {
+                    let now_inst = Instant::now();
+                    if sample.info.playing {
+                        if sample.last_updated_100ns > 0 {
+                            sample.info.position_ms = compute_live_position_ms(
+                                sample.raw_pos_ms,
+                                sample.info.duration_ms,
+                                sample.last_updated_100ns,
+                                current_windows_time_100ns(),
+                                true,
+                                sample.playback_rate,
+                            );
+                            prev_fallback_sig = None;
+                        } else {
+                            // Fallback for media apps that leave LastUpdatedTime unset (0)
+                            let sig = (
+                                sample.info.title.clone(),
+                                sample.info.artist.clone(),
+                                sample.raw_pos_ms,
+                                sample.info.duration_ms,
+                            );
+                            if prev_fallback_sig.as_ref() != Some(&sig) {
+                                prev_fallback_sig = Some(sig);
+                                fallback_anchor = now_inst;
+                            }
+                            let elapsed_ms = fallback_anchor.elapsed().as_millis() as f64;
+                            let rate = clamp_playback_rate(sample.playback_rate);
+                            let live = sample
+                                .raw_pos_ms
+                                .saturating_add((elapsed_ms * rate).round() as u64);
+                            sample.info.position_ms = if sample.info.duration_ms > 0 {
+                                live.min(sample.info.duration_ms)
+                            } else {
+                                live
+                            };
+                        }
+                    } else {
+                        prev_fallback_sig = None;
+                    }
+
+                    AnchoredNowPlaying {
+                        info: sample.info,
+                        captured_at: now_inst,
+                        playback_rate: sample.playback_rate,
+                    }
+                }
+                None => {
+                    prev_fallback_sig = None;
+                    AnchoredNowPlaying::default()
+                }
+            };
+            *now_playing.write() = anchored;
 
             // Poll Discord UI Automation every ~1.6s (2 ticks) to stay ultra-lightweight
             if tick % 2 == 0 {
@@ -243,7 +382,7 @@ fn run_monitor_loop(
 }
 
 #[cfg(target_os = "windows")]
-fn poll_windows_gsmtc() -> Option<NowPlayingInfo> {
+fn poll_windows_gsmtc() -> Option<PolledMediaSample> {
     use windows::Media::Control::{
         GlobalSystemMediaTransportControlsSessionManager,
         GlobalSystemMediaTransportControlsSessionPlaybackStatus,
@@ -290,11 +429,17 @@ fn poll_windows_gsmtc() -> Option<NowPlayingInfo> {
         return None;
     }
 
-    let playback_status = session
-        .GetPlaybackInfo()
-        .ok()
+    let playback_info = session.GetPlaybackInfo().ok();
+    let playback_status = playback_info
+        .as_ref()
         .and_then(|p| p.PlaybackStatus().ok())
         .unwrap_or(GlobalSystemMediaTransportControlsSessionPlaybackStatus::Closed);
+    let playback_rate = playback_info
+        .as_ref()
+        .and_then(|p| p.PlaybackRate().ok())
+        .and_then(|r| r.Value().ok())
+        .map(clamp_playback_rate)
+        .unwrap_or(1.0);
 
     let playing = playback_status == GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing;
     let source_raw = session
@@ -302,7 +447,7 @@ fn poll_windows_gsmtc() -> Option<NowPlayingInfo> {
         .map(|s| s.to_string())
         .unwrap_or_default();
 
-    let (position_ms, duration_ms) = session
+    let (raw_pos_ms, duration_ms, last_updated_100ns) = session
         .GetTimelineProperties()
         .ok()
         .map(|tl| {
@@ -314,19 +459,28 @@ fn poll_windows_gsmtc() -> Option<NowPlayingInfo> {
                 .EndTime()
                 .map(|t| (t.Duration / 10_000).max(0) as u64)
                 .unwrap_or(0);
-            (pos, dur)
+            let updated = tl
+                .LastUpdatedTime()
+                .map(|dt| dt.UniversalTime)
+                .unwrap_or(0);
+            (pos, dur, updated)
         })
-        .unwrap_or((0, 0));
+        .unwrap_or((0, 0, 0));
 
-    Some(NowPlayingInfo {
-        active: true,
-        playing,
-        title,
-        artist,
-        album,
-        source_app: friendly_source_name(&source_raw),
-        position_ms,
-        duration_ms,
+    Some(PolledMediaSample {
+        info: NowPlayingInfo {
+            active: true,
+            playing,
+            title,
+            artist,
+            album,
+            source_app: friendly_source_name(&source_raw),
+            position_ms: raw_pos_ms,
+            duration_ms,
+        },
+        raw_pos_ms,
+        last_updated_100ns,
+        playback_rate,
     })
 }
 
@@ -574,7 +728,7 @@ fn send_transport_command(action: MediaTransportAction) {
 
 #[cfg(not(target_os = "windows"))]
 fn run_monitor_loop(
-    _now_playing: Arc<RwLock<NowPlayingInfo>>,
+    _now_playing: Arc<RwLock<AnchoredNowPlaying>>,
     _discord: Arc<RwLock<DiscordStatus>>,
     shutdown: Arc<AtomicBool>,
 ) {
@@ -621,6 +775,42 @@ mod tests {
         assert_eq!(
             parse_discord_window_title("• Discord | #lounge | My Server"),
             ("lounge".into(), "My Server".into())
+        );
+    }
+
+    #[test]
+    fn extrapolates_live_timeline_position_accurately() {
+        let base_time: i64 = 133_500_000_000_000_000;
+        let ten_secs_later = base_time + 10 * 10_000_000;
+
+        // Playing at 1.0x advances 10s
+        assert_eq!(
+            compute_live_position_ms(30_000, 180_000, base_time, ten_secs_later, true, 1.0),
+            40_000
+        );
+
+        // Playing at 1.5x advances 15s
+        assert_eq!(
+            compute_live_position_ms(30_000, 180_000, base_time, ten_secs_later, true, 1.5),
+            45_000
+        );
+
+        // Paused does not advance
+        assert_eq!(
+            compute_live_position_ms(30_000, 180_000, base_time, ten_secs_later, false, 1.0),
+            30_000
+        );
+
+        // Never exceeds track duration
+        assert_eq!(
+            compute_live_position_ms(175_000, 180_000, base_time, ten_secs_later, true, 1.0),
+            180_000
+        );
+
+        // Zero LastUpdatedTime leaves reported position untouched
+        assert_eq!(
+            compute_live_position_ms(30_000, 180_000, 0, ten_secs_later, true, 1.0),
+            30_000
         );
     }
 }
