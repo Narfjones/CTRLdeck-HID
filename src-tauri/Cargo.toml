@@ -1,6 +1,6 @@
 [package]
 name = "pulsedeck-app"
-version = "0.1.0"
+version = "0.5.0"
 description = "PulseDeck ultra-low-latency Arduino Pro Micro HID mixer & macro desktop app"
 authors = ["PulseDeck"]
 edition = "2021"

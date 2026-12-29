@@ -1,0 +1,87 @@
+name: Release CTRLdeck
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish-tauri:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows-latest
+            args: "--bundles nsis"
+          - platform: macos-latest
+            args: "--bundles dmg"
+
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: "npm"
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            . -> target
+            src-tauri -> target
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Run core Rust unit tests
+        if: matrix.platform == 'windows-latest'
+        run: cargo test --manifest-path core/Cargo.toml
+
+      - name: Build CTRLdeck installer and upload to draft GitHub Release
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: v__VERSION__
+          releaseName: "CTRLdeck v__VERSION__"
+          releaseBody: |
+            ## CTRLdeck v__VERSION__
+
+            Ultra-low-latency Arduino Pro Micro HID audio mixer & macro deck with Winamp-inspired skins, live Skin Studio, and Now Playing / Discord ticker.
+
+            ### Downloads
+            - **Windows**: Download and run `CTRLdeck___VERSION___x64-setup.exe`.
+              > *Note:* Because this installer is unsigned, Windows SmartScreen may prompt **"Windows protected your PC"** — click **More info → Run anyway** to install.
+            - **macOS**: Download `CTRLdeck___VERSION___aarch64.dmg` and drag **CTRLdeck** into Applications.
+            - **Arduino Pro Micro Firmware**: Flash `pulsedeck_promicro.ino` (attached below) using the Arduino IDE with the `HID-Project` and `Keypad` libraries.
+          releaseDraft: true
+          prerelease: true
+          args: ${{ matrix.args }}
+
+  upload-firmware:
+    needs: publish-tauri
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read app version
+        id: meta
+        run: echo "tag=v$(jq -r '.version' src-tauri/tauri.conf.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Attach Arduino firmware to draft release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          draft: true
+          prerelease: true
+          files: firmware/pulsedeck_promicro/pulsedeck_promicro.ino
