@@ -1,6 +1,6 @@
 [package]
 name = "pulsedeck-core"
-version = "0.5.4"
+version = "0.5.7"
 edition = "2021"
 description = "Ultra-low-latency HID audio mixer and macro engine for Arduino Pro Micro"
 

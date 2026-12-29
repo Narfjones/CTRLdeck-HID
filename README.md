@@ -96,7 +96,7 @@ npm install
 npm run tauri build
 ```
 
-- **Windows Installer:** `src-tauri\target\release\bundle\nsis\CTRLdeck_0.5.4_x64-setup.exe`
+- **Windows Installer:** `src-tauri\target\release\bundle\nsis\CTRLdeck_0.5.7_x64-setup.exe`
 - **Portable Executable:** `src-tauri\target\release\pulsedeck-app.exe`
 
 ### Arduino Pro Micro Firmware & Wiring

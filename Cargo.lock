@@ -178,7 +178,7 @@ dependencies = [
 
 [[package]]
 name = "pulsedeck-core"
-version = "0.5.4"
+version = "0.5.7"
 dependencies = [
  "cc",
  "crossbeam-channel",
