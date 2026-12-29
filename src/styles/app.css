@@ -296,6 +296,39 @@ body,
   border-color: var(--accent);
 }
 
+.ws-profile-input {
+  width: 126px;
+  height: 26px;
+  background: var(--bg-lcd);
+  color: var(--lcd-text, var(--text-primary));
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-ctrl);
+  padding: 0 7px;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  outline: none;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.7);
+}
+
+.ws-confirm-label {
+  max-width: 150px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: var(--radius-ctrl);
+  background: var(--danger-dim);
+  border: 1px solid var(--danger-border);
+  color: var(--danger-soft);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .ws-icon-btn {
   width: 26px;
   height: 26px;
@@ -312,17 +345,34 @@ body,
   place-items: center;
   cursor: pointer;
   padding: 0;
-  transition: color 100ms ease, border-color 100ms ease;
+  transition: color 100ms ease, border-color 100ms ease, background 100ms ease, opacity 100ms ease;
 }
 
-.ws-icon-btn:hover {
+.ws-icon-btn:hover:not(:disabled) {
   color: var(--text-primary);
   border-color: rgba(255, 255, 255, 0.24);
+}
+
+.ws-icon-btn:disabled {
+  opacity: 0.34;
+  cursor: not-allowed;
 }
 
 .ws-icon-btn.active {
   color: var(--accent);
   border-color: var(--accent);
+}
+
+.ws-icon-btn.confirm {
+  color: var(--led-green);
+  border-color: rgba(57, 211, 83, 0.55);
+}
+
+.ws-icon-btn.danger,
+.ws-icon-btn.danger-hover:hover:not(:disabled) {
+  color: var(--danger-soft);
+  border-color: var(--danger-border);
+  background: var(--danger-dim);
 }
 
 .ws-skins-btn {

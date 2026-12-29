@@ -1,11 +1,15 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  Check,
   Mic,
   MicOff,
   Palette,
   PanelRightClose,
   PanelRightOpen,
+  Pencil,
   Plus,
+  Trash2,
+  X,
 } from "lucide-react";
 import { backend, createDefaultConfig } from "./bridge";
 import { DeckVisualizer, type SelectedItem } from "./components/DeckVisualizer";
@@ -19,6 +23,7 @@ import {
   applySkinToDocument,
 } from "./skins";
 import {
+  DEFAULT_PROFILE_ID,
   DEVICE_MODEL_SPECS,
   type AppConfig,
   type AudioTarget,
@@ -30,6 +35,7 @@ import {
 } from "./types";
 
 type DrawerMode = "inspector" | "skins";
+type ProfileAction = "idle" | "creating" | "renaming" | "confirm_delete";
 
 export const App: React.FC = () => {
   const [config, setConfig] = useState<AppConfig>(createDefaultConfig);
@@ -42,6 +48,18 @@ export const App: React.FC = () => {
   });
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerMode, setDrawerMode] = useState<DrawerMode>("inspector");
+  const [profileAction, setProfileAction] = useState<ProfileAction>("idle");
+  const [profileNameDraft, setProfileNameDraft] = useState("");
+  const profileInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (profileAction === "creating" || profileAction === "renaming") {
+      window.requestAnimationFrame(() => {
+        profileInputRef.current?.focus();
+        profileInputRef.current?.select();
+      });
+    }
+  }, [profileAction]);
 
   useEffect(() => {
     let mounted = true;
@@ -213,21 +231,77 @@ export const App: React.FC = () => {
     }
   };
 
+  const isDefaultProfile = activeProfile.id === DEFAULT_PROFILE_ID;
+
   const handleProfileSwitch = async (profileId: string) => {
+    setProfileAction("idle");
     const updated = await backend.setActiveProfile(profileId);
     setConfig(updated);
   };
 
-  const handleCreateProfile = () => {
+  const handleStartCreateProfile = () => {
     const idx = config.profiles.length + 1;
-    const clone: Profile = structuredClone(activeProfile);
-    clone.id = `profile-${Date.now()}`;
-    clone.name = `Profile ${idx}`;
-    clone.description = "Custom fader and key layout";
+    setProfileNameDraft(`Profile ${idx}`);
+    setProfileAction("creating");
+  };
+
+  const handleStartRenameProfile = () => {
+    setProfileNameDraft(activeProfile.name);
+    setProfileAction("renaming");
+  };
+
+  const handleConfirmProfileName = () => {
+    const trimmed = profileNameDraft.trim().slice(0, 32);
+    if (!trimmed) return;
+
+    if (profileAction === "creating") {
+      const clone: Profile = structuredClone(activeProfile);
+      clone.id = `profile-${Date.now()}`;
+      clone.name = trimmed;
+      clone.description = "Custom fader and key layout";
+      setProfileAction("idle");
+      void persistConfig({
+        ...config,
+        active_profile_id: clone.id,
+        profiles: [...config.profiles, clone],
+      });
+    } else if (profileAction === "renaming") {
+      const profiles = config.profiles.map((p) =>
+        p.id === activeProfile.id ? { ...p, name: trimmed } : p
+      );
+      setProfileAction("idle");
+      void persistConfig({ ...config, profiles });
+    }
+  };
+
+  const handleConfirmDeleteProfile = () => {
+    if (activeProfile.id === DEFAULT_PROFILE_ID) {
+      setProfileAction("idle");
+      return;
+    }
+    const deletedId = activeProfile.id;
+    const remaining = config.profiles
+      .filter((p) => p.id !== deletedId)
+      .map((p) => ({
+        ...p,
+        buttons: p.buttons.map((b) =>
+          b.action.type === "switch_profile" && b.action.profile_id === deletedId
+            ? {
+                ...b,
+                action: { type: "switch_profile" as const, profile_id: null },
+              }
+            : b
+        ),
+      }));
+    const nextActiveId =
+      remaining.find((p) => p.id === DEFAULT_PROFILE_ID)?.id ??
+      remaining[0]?.id ??
+      DEFAULT_PROFILE_ID;
+    setProfileAction("idle");
     void persistConfig({
       ...config,
-      active_profile_id: clone.id,
-      profiles: [...config.profiles, clone],
+      active_profile_id: nextActiveId,
+      profiles: remaining,
     });
   };
 
@@ -339,27 +413,142 @@ export const App: React.FC = () => {
 
           <div className="windowshade-right">
             <div className="profile-bar">
-              <select
-                className="ws-select"
-                value={activeProfile.id}
-                onChange={(e) => void handleProfileSwitch(e.target.value)}
-                aria-label="Active profile"
-              >
-                {config.profiles.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                className="ws-icon-btn"
-                onClick={handleCreateProfile}
-                title="New profile"
-                aria-label="New profile"
-              >
-                <Plus size={13} />
-              </button>
+              {profileAction === "creating" || profileAction === "renaming" ? (
+                <>
+                  <input
+                    ref={profileInputRef}
+                    type="text"
+                    className="ws-profile-input"
+                    value={profileNameDraft}
+                    maxLength={32}
+                    placeholder={
+                      profileAction === "creating"
+                        ? "New profile name"
+                        : "Profile name"
+                    }
+                    aria-label={
+                      profileAction === "creating"
+                        ? "New profile name"
+                        : "Rename profile"
+                    }
+                    onChange={(e) => setProfileNameDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleConfirmProfileName();
+                      } else if (e.key === "Escape") {
+                        e.preventDefault();
+                        setProfileAction("idle");
+                      }
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="ws-icon-btn confirm"
+                    onClick={handleConfirmProfileName}
+                    disabled={!profileNameDraft.trim()}
+                    title={
+                      profileAction === "creating"
+                        ? "Create profile"
+                        : "Save profile name"
+                    }
+                    aria-label={
+                      profileAction === "creating"
+                        ? "Create profile"
+                        : "Save profile name"
+                    }
+                  >
+                    <Check size={13} />
+                  </button>
+                  <button
+                    type="button"
+                    className="ws-icon-btn"
+                    onClick={() => setProfileAction("idle")}
+                    title="Cancel"
+                    aria-label="Cancel"
+                  >
+                    <X size={13} />
+                  </button>
+                </>
+              ) : profileAction === "confirm_delete" ? (
+                <>
+                  <span
+                    className="ws-confirm-label"
+                    title={`Delete profile "${activeProfile.name}"?`}
+                  >
+                    Delete &ldquo;{activeProfile.name}&rdquo;?
+                  </span>
+                  <button
+                    type="button"
+                    className="ws-icon-btn danger"
+                    onClick={handleConfirmDeleteProfile}
+                    title={`Confirm delete "${activeProfile.name}"`}
+                    aria-label="Confirm delete profile"
+                  >
+                    <Check size={13} />
+                  </button>
+                  <button
+                    type="button"
+                    className="ws-icon-btn"
+                    onClick={() => setProfileAction("idle")}
+                    title="Cancel delete"
+                    aria-label="Cancel delete"
+                  >
+                    <X size={13} />
+                  </button>
+                </>
+              ) : (
+                <>
+                  <select
+                    className="ws-select"
+                    value={activeProfile.id}
+                    onChange={(e) => void handleProfileSwitch(e.target.value)}
+                    aria-label="Active profile"
+                  >
+                    {config.profiles.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    className="ws-icon-btn"
+                    onClick={handleStartCreateProfile}
+                    title="New profile"
+                    aria-label="New profile"
+                  >
+                    <Plus size={13} />
+                  </button>
+                  <button
+                    type="button"
+                    className="ws-icon-btn"
+                    onClick={handleStartRenameProfile}
+                    title="Rename profile"
+                    aria-label="Rename profile"
+                  >
+                    <Pencil size={12} />
+                  </button>
+                  <button
+                    type="button"
+                    className="ws-icon-btn danger-hover"
+                    onClick={() => setProfileAction("confirm_delete")}
+                    disabled={isDefaultProfile}
+                    title={
+                      isDefaultProfile
+                        ? "Default profile cannot be deleted"
+                        : `Delete "${activeProfile.name}"`
+                    }
+                    aria-label={
+                      isDefaultProfile
+                        ? "Default profile cannot be deleted"
+                        : `Delete "${activeProfile.name}"`
+                    }
+                  >
+                    <Trash2 size={12} />
+                  </button>
+                </>
+              )}
             </div>
 
             {snapshot && (

@@ -222,6 +222,8 @@ impl Default for AppConfig {
     }
 }
 
+pub const DEFAULT_PROFILE_ID: &str = "gaming";
+
 impl AppConfig {
     pub fn active_profile(&self) -> &Profile {
         self.profiles
@@ -242,22 +244,37 @@ impl AppConfig {
         }
     }
 
-    /// Sync derived counts from `hardware.model` and ensure every profile always has all
+    /// Sync derived counts from `hardware.model`, guarantee the original default profile
+    /// (`DEFAULT_PROFILE_ID`) can never be deleted, and ensure every profile always has all
     /// 6 slider slots and 12 macro slots allocated so switching between 2x6 / 4x6 / 4x12 / 6x12
     /// never loses saved bindings.
     pub fn normalize(&mut self) {
         self.hardware.slider_count = self.hardware.model.slider_count();
         self.hardware.button_count = self.hardware.model.button_count();
 
-        if self.profiles.is_empty() {
-            self.profiles.push(default_gaming_profile());
+        // The original default profile is permanent and undeletable (though it may be renamed)
+        if !self.profiles.iter().any(|p| p.id == DEFAULT_PROFILE_ID) {
+            self.profiles.insert(0, default_gaming_profile());
         }
         let default_sliders = default_gaming_profile().sliders;
         let default_buttons = default_gaming_profile().buttons;
 
         let migrate_to_v3 = self.version < 3;
+        let valid_ids: std::collections::HashSet<String> =
+            self.profiles.iter().map(|p| p.id.clone()).collect();
 
-        for profile in &mut self.profiles {
+        for (p_idx, profile) in self.profiles.iter_mut().enumerate() {
+            let trimmed: String = profile.name.trim().chars().take(32).collect();
+            profile.name = if trimmed.is_empty() {
+                if profile.id == DEFAULT_PROFILE_ID {
+                    "Gaming".into()
+                } else {
+                    format!("Profile {}", p_idx + 1)
+                }
+            } else {
+                trimmed
+            };
+
             while profile.sliders.len() < MAX_SLIDERS {
                 let idx = profile.sliders.len();
                 let fallback = default_sliders.get(idx).cloned().unwrap_or_else(|| {
@@ -292,12 +309,22 @@ impl AppConfig {
                 });
                 profile.buttons.push(fallback);
             }
+            for button in &mut profile.buttons {
+                if let MacroAction::SwitchProfile {
+                    profile_id: Some(target_id),
+                } = &mut button.action
+                {
+                    if !valid_ids.contains(target_id.as_str()) {
+                        button.action = MacroAction::SwitchProfile { profile_id: None };
+                    }
+                }
+            }
         }
         if migrate_to_v3 {
             self.version = 3;
         }
         if !self.profiles.iter().any(|p| p.id == self.active_profile_id) {
-            self.active_profile_id = self.profiles[0].id.clone();
+            self.active_profile_id = DEFAULT_PROFILE_ID.to_string();
         }
     }
 
@@ -575,4 +602,32 @@ fn default_studio_profile() -> Profile {
     p.sliders[3].label = "SYSTEM".into();
     p.sliders[3].targets = vec![AudioTarget::SystemSounds, AudioTarget::UnmappedApps];
     p
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn default_profile_is_undeletable_and_renamable() {
+        let mut cfg = AppConfig::default();
+
+        // Renaming the original default profile persists cleanly
+        cfg.profiles[0].name = "  Main Desk  ".into();
+        // Deleting a non-default profile works
+        cfg.profiles.retain(|p| p.id != "streaming");
+        cfg.active_profile_id = "streaming".into();
+        cfg.normalize();
+
+        assert_eq!(cfg.active_profile_id, DEFAULT_PROFILE_ID);
+        assert_eq!(cfg.profiles.len(), 2);
+        assert_eq!(cfg.profiles[0].id, DEFAULT_PROFILE_ID);
+        assert_eq!(cfg.profiles[0].name, "Main Desk");
+
+        // Attempting to remove the original default profile restores it automatically
+        cfg.profiles.retain(|p| p.id != DEFAULT_PROFILE_ID);
+        cfg.normalize();
+        assert!(cfg.profiles.iter().any(|p| p.id == DEFAULT_PROFILE_ID));
+        assert_eq!(cfg.profiles[0].id, DEFAULT_PROFILE_ID);
+    }
 }

@@ -79,6 +79,8 @@ export interface MacroButtonConfig {
   action: MacroAction;
 }
 
+export const DEFAULT_PROFILE_ID = "gaming";
+
 export interface Profile {
   id: string;
   name: string;

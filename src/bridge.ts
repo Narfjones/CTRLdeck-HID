@@ -416,6 +416,13 @@ class BrowserMockBackend {
     const spec = DEVICE_MODEL_SPECS[next.hardware.model];
     next.hardware.slider_count = spec.sliders;
     next.hardware.button_count = spec.buttons;
+    if (!next.profiles.some((p) => p.id === "gaming")) {
+      const def = createDefaultConfig().profiles[0];
+      next.profiles.unshift(def);
+    }
+    if (!next.profiles.some((p) => p.id === next.active_profile_id)) {
+      next.active_profile_id = "gaming";
+    }
     this.config = structuredClone(next);
     this.saveConfig();
     this.syncSliderTargetsToSessions();
