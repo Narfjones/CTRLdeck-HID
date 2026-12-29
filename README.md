@@ -60,12 +60,12 @@ Closing the CTRLdeck window hides it cleanly to your system tray so your physica
 
 Plug in any CTRLdeck model and the interface automatically adapts to match your board:
 
-| Model | Physical Faders | Macro Keys |
-| :--- | :---: | :---: |
-| **CTRLdeck 2×6** | 2 | 6 |
-| **CTRLdeck 4×6** | 4 | 6 |
-| **CTRLdeck 4×12** | 4 | 12 |
-| **CTRLdeck 6×12** | 6 | 12 |
+| Model | Physical Faders | Macro Keys | 3D-Printable Enclosure |
+| :--- | :---: | :---: | :--- |
+| **CTRLdeck 2×6** | 2 | 6 | [`STLs/2x6/`](STLs/2x6/) |
+| **CTRLdeck 4×6** | 4 | 6 | [`STLs/4x6/`](STLs/4x6/) |
+| **CTRLdeck 4×12** | 4 | 12 | [`STLs/4x12/`](STLs/4x12/) |
+| **CTRLdeck 6×12** | 6 | 12 | — |
 
 ---
 
