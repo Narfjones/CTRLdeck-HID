@@ -5,6 +5,7 @@ import type {
   SkinDefinition,
   SkinFaderCapStyle,
   SkinFontStyle,
+  SkinImageFit,
   SkinTexture,
 } from "./types";
 
@@ -510,6 +511,18 @@ const CORNER_RADII: Record<
   rounded: { chassis: "14px", bay: "10px", ctrl: "7px" },
 };
 
+function cssUrl(dataUrl?: string | null): string {
+  if (!dataUrl || !dataUrl.startsWith("data:image/")) return "none";
+  return `url("${dataUrl.replace(/"/g, '\\"')}")`;
+}
+
+const IMAGE_FIT_CSS: Record<SkinImageFit, { size: string; repeat: string }> = {
+  cover: { size: "cover", repeat: "no-repeat" },
+  contain: { size: "contain", repeat: "no-repeat" },
+  tile: { size: "auto", repeat: "repeat" },
+  stretch: { size: "100% 100%", repeat: "no-repeat" },
+};
+
 export function applySkinToDocument(skin: SkinDefinition): void {
   const root = document.documentElement;
   const c = skin.colors;
@@ -521,6 +534,28 @@ export function applySkinToDocument(skin: SkinDefinition): void {
   const font: SkinFontStyle = skin.font_style ?? "mono";
   const glow = Boolean(skin.lcd_glow);
 
+  const hasBgImage = Boolean(
+    skin.background_image && skin.background_image.startsWith("data:image/")
+  );
+  const hasTitlebarImage = Boolean(
+    skin.titlebar_image && skin.titlebar_image.startsWith("data:image/")
+  );
+  const hasCapImage = Boolean(
+    skin.fader_cap_image && skin.fader_cap_image.startsWith("data:image/")
+  );
+  const hasKeycapImage = Boolean(
+    skin.keycap_image && skin.keycap_image.startsWith("data:image/")
+  );
+  const hasTickerImage = Boolean(
+    skin.ticker_image && skin.ticker_image.startsWith("data:image/")
+  );
+
+  const bgFit: SkinImageFit = skin.background_fit ?? "cover";
+  const fitStyle = IMAGE_FIT_CSS[bgFit] ?? IMAGE_FIT_CSS.cover;
+  const panelAlpha = hasBgImage
+    ? Math.max(0, Math.min(1, skin.panel_opacity ?? 0.52))
+    : 1;
+
   root.setAttribute("data-texture", skin.texture);
   root.setAttribute("data-corner-style", skin.corner_style);
   root.setAttribute("data-fader-cap", faderCap);
@@ -528,6 +563,11 @@ export function applySkinToDocument(skin: SkinDefinition): void {
   root.setAttribute("data-font-style", font);
   root.setAttribute("data-lcd-glow", glow ? "on" : "off");
   root.setAttribute("data-surface-mode", isLight ? "light" : "dark");
+  root.setAttribute("data-has-bg-image", hasBgImage ? "on" : "off");
+  root.setAttribute("data-has-titlebar-image", hasTitlebarImage ? "on" : "off");
+  root.setAttribute("data-has-cap-image", hasCapImage ? "on" : "off");
+  root.setAttribute("data-has-keycap-image", hasKeycapImage ? "on" : "off");
+  root.setAttribute("data-has-ticker-image", hasTickerImage ? "on" : "off");
 
   // Adaptive border, bevel, and LCD text tokens so both dark & light skins stay razor-sharp
   const borderSubtle = isLight
@@ -551,12 +591,24 @@ export function applySkinToDocument(skin: SkinDefinition): void {
   const lcdTextPrimary = lcdIsLight ? "#14161a" : "#f2f5f9";
   const lcdTextMuted = lcdIsLight ? "#4b5563" : "#7c889c";
 
+  const chassisTopHex = mixHex(c.bg_surface, c.bg_elevated, 0.72);
+  const stripTopHex = isLight
+    ? c.bg_surface
+    : mixHex(c.bg_frame, c.bg_surface, 0.45);
+  const stripBottomHex = isLight
+    ? c.bg_frame
+    : mixHex(c.bg_frame, c.bg_recessed, 0.65);
+  const keyBottomHex = isLight ? c.bg_surface : c.bg_frame;
+
+  const surfaceTint = (hex: string, factor = 1) =>
+    hasBgImage ? hexToRgba(hex, Math.max(0, Math.min(1, panelAlpha * factor))) : hex;
+
   const vars: Record<string, string> = {
     "--bg-canvas": c.bg_canvas,
     "--bg-frame": c.bg_frame,
     "--bg-surface": c.bg_surface,
     "--bg-elevated": c.bg_elevated,
-    "--bg-recessed": c.bg_recessed,
+    "--bg-recessed": surfaceTint(c.bg_recessed, 0.82),
     "--bg-lcd": c.bg_lcd,
 
     "--bg-window-top": c.bg_surface,
@@ -569,22 +621,25 @@ export function applySkinToDocument(skin: SkinDefinition): void {
     "--bg-drawer-bottom": isLight
       ? c.bg_frame
       : mixHex(c.bg_frame, "#000000", 0.88),
-    "--bg-chassis-top": mixHex(c.bg_surface, c.bg_elevated, 0.72),
-    "--bg-chassis-bottom": c.bg_frame,
-    "--bg-strip-top": isLight
-      ? c.bg_surface
-      : mixHex(c.bg_frame, c.bg_surface, 0.45),
-    "--bg-strip-bottom": isLight
-      ? c.bg_frame
-      : mixHex(c.bg_frame, c.bg_recessed, 0.65),
-    "--bg-strip-selected-top": mixHex(c.bg_elevated, c.accent, 0.9),
-    "--bg-strip-selected-bottom": c.bg_surface,
+    "--bg-chassis-top": surfaceTint(chassisTopHex, 0.92),
+    "--bg-chassis-bottom": surfaceTint(c.bg_frame, 0.92),
+    "--bg-strip-top": surfaceTint(stripTopHex, 0.88),
+    "--bg-strip-bottom": surfaceTint(stripBottomHex, 0.88),
+    "--bg-strip-selected-top": surfaceTint(
+      mixHex(c.bg_elevated, c.accent, 0.9),
+      0.96
+    ),
+    "--bg-strip-selected-bottom": surfaceTint(c.bg_surface, 0.96),
     "--bg-btn-top": isLight
       ? c.bg_elevated
       : mixHex(c.bg_elevated, "#ffffff", 0.93),
     "--bg-btn-bottom": c.bg_surface,
-    "--bg-key-top": c.bg_elevated,
-    "--bg-key-bottom": isLight ? c.bg_surface : c.bg_frame,
+    "--bg-key-top": hasBgImage
+      ? hexToRgba(c.bg_elevated, Math.min(1, panelAlpha * 0.9 + 0.12))
+      : c.bg_elevated,
+    "--bg-key-bottom": hasBgImage
+      ? hexToRgba(keyBottomHex, Math.min(1, panelAlpha * 0.9 + 0.12))
+      : keyBottomHex,
     "--bg-key-selected-top": mixHex(c.bg_elevated, c.accent, 0.88),
     "--bg-key-selected-bottom": c.bg_surface,
 
@@ -621,12 +676,17 @@ export function applySkinToDocument(skin: SkinDefinition): void {
     "--radius-bay": radii.bay,
     "--radius-ctrl": radii.ctrl,
 
-    "--skin-bg-image": skin.background_image
-      ? `url("${skin.background_image.replace(/"/g, '\\"')}")`
-      : "none",
-    "--skin-bg-opacity": skin.background_image
-      ? String(Math.max(0.05, Math.min(0.85, skin.background_opacity ?? 0.22)))
+    "--skin-bg-image": cssUrl(skin.background_image),
+    "--skin-bg-opacity": hasBgImage
+      ? String(Math.max(0.05, Math.min(1, skin.background_opacity ?? 0.75)))
       : "0",
+    "--skin-bg-size": fitStyle.size,
+    "--skin-bg-repeat": fitStyle.repeat,
+
+    "--skin-titlebar-image": cssUrl(skin.titlebar_image),
+    "--skin-cap-image": cssUrl(skin.fader_cap_image),
+    "--skin-keycap-image": cssUrl(skin.keycap_image),
+    "--skin-ticker-image": cssUrl(skin.ticker_image),
   };
 
   for (const [key, value] of Object.entries(vars)) {
@@ -640,6 +700,12 @@ export function createDraftSkinFrom(base: SkinDefinition): SkinDefinition {
   clone.bevel_style = clone.bevel_style ?? "winamp";
   clone.font_style = clone.font_style ?? "mono";
   clone.lcd_glow = Boolean(clone.lcd_glow);
+  clone.background_fit = clone.background_fit ?? "cover";
+  clone.panel_opacity = clone.panel_opacity ?? 0.52;
+  clone.titlebar_image = clone.titlebar_image ?? null;
+  clone.fader_cap_image = clone.fader_cap_image ?? null;
+  clone.keycap_image = clone.keycap_image ?? null;
+  clone.ticker_image = clone.ticker_image ?? null;
   if (clone.builtin) {
     clone.id = "";
     clone.name = `${base.name} Remix`;
@@ -647,6 +713,69 @@ export function createDraftSkinFrom(base: SkinDefinition): SkinDefinition {
     clone.builtin = false;
   }
   return clone;
+}
+
+/**
+ * Resize and optimize any user-chosen image in an offscreen canvas so high-res
+ * photos, PNG sprites, and WebP graphics fit cleanly inside portable skin JSON files.
+ */
+export async function optimizeSkinImageFile(
+  file: File,
+  opts: { maxWidth: number; maxHeight: number; preserveAlpha?: boolean }
+): Promise<string> {
+  if (!file.type.startsWith("image/")) {
+    throw new Error("Please select a PNG, JPG, or WebP image file.");
+  }
+
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error("Could not decode image file."));
+      el.src = objectUrl;
+    });
+
+    const scale = Math.min(
+      1,
+      opts.maxWidth / Math.max(1, img.naturalWidth),
+      opts.maxHeight / Math.max(1, img.naturalHeight)
+    );
+    const width = Math.max(1, Math.round(img.naturalWidth * scale));
+    const height = Math.max(1, Math.round(img.naturalHeight * scale));
+
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) {
+      throw new Error("Could not initialize image canvas.");
+    }
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(img, 0, 0, width, height);
+
+    const isTransparentFormat =
+      file.type === "image/png" ||
+      file.type === "image/webp" ||
+      file.type === "image/gif";
+
+    if (opts.preserveAlpha) {
+      return canvas.toDataURL("image/png");
+    }
+
+    if (isTransparentFormat) {
+      const webp = canvas.toDataURL("image/webp", 0.88);
+      if (webp.startsWith("data:image/webp")) {
+        return webp;
+      }
+      return canvas.toDataURL("image/png");
+    }
+
+    return canvas.toDataURL("image/jpeg", 0.86);
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
 }
 
 /** Generate a fresh cohesive random custom skin for users to remix & customize. */
@@ -702,7 +831,9 @@ export function generateRandomSkinDraft(existing?: SkinDefinition): SkinDefiniti
 
   return {
     id: existing?.id ?? "",
-    name: existing?.name?.trim() ? existing.name : `Remix #${Math.floor(100 + Math.random() * 900)}`,
+    name: existing?.name?.trim()
+      ? existing.name
+      : `Remix #${Math.floor(100 + Math.random() * 900)}`,
     author: existing?.author?.trim() ? existing.author : "Custom",
     builtin: false,
     colors: {
@@ -727,7 +858,13 @@ export function generateRandomSkinDraft(existing?: SkinDefinition): SkinDefiniti
     font_style: pick(fonts),
     lcd_glow: !isLight && Math.random() < 0.55,
     background_image: existing?.background_image ?? null,
-    background_opacity: existing?.background_opacity ?? 0.22,
+    background_opacity: existing?.background_opacity ?? 0.78,
+    background_fit: existing?.background_fit ?? "cover",
+    panel_opacity: existing?.panel_opacity ?? 0.52,
+    titlebar_image: existing?.titlebar_image ?? null,
+    fader_cap_image: existing?.fader_cap_image ?? null,
+    keycap_image: existing?.keycap_image ?? null,
+    ticker_image: existing?.ticker_image ?? null,
   };
 }
 
@@ -762,6 +899,19 @@ const VALID_CORNERS: SkinCornerStyle[] = ["classic", "rack", "rounded"];
 const VALID_CAPS: SkinFaderCapStyle[] = ["metallic", "studio", "neon", "retro"];
 const VALID_BEVELS: SkinBevelStyle[] = ["winamp", "flat", "heavy"];
 const VALID_FONTS: SkinFontStyle[] = ["mono", "clean", "retro"];
+const VALID_FITS: SkinImageFit[] = ["cover", "contain", "tile", "stretch"];
+
+function pickDataImage(
+  val: unknown,
+  maxBytes: number,
+  label: string
+): string | null {
+  if (typeof val !== "string" || !val.startsWith("data:image/")) return null;
+  if (val.length > maxBytes) {
+    throw new Error(`${label} image exceeds the skin size limit.`);
+  }
+  return val;
+}
 
 export function parseImportedSkin(rawJson: string): SkinDefinition {
   let parsed: unknown;
@@ -844,22 +994,39 @@ export function parseImportedSkin(rawJson: string): SkinDefinition {
     ? (obj.font_style as SkinFontStyle)
     : "mono";
 
+  const background_fit: SkinImageFit = VALID_FITS.includes(
+    obj.background_fit as SkinImageFit
+  )
+    ? (obj.background_fit as SkinImageFit)
+    : "cover";
+
   const lcd_glow = typeof obj.lcd_glow === "boolean" ? obj.lcd_glow : false;
 
-  let background_image: string | null = null;
-  if (
-    typeof obj.background_image === "string" &&
-    obj.background_image.startsWith("data:image/")
-  ) {
-    if (obj.background_image.length > 2_500_000) {
-      throw new Error("Skin background image exceeds the 1.8 MB limit.");
-    }
-    background_image = obj.background_image;
-  }
+  const background_image = pickDataImage(
+    obj.background_image,
+    2_500_000,
+    "Faceplate"
+  );
+  const titlebar_image = pickDataImage(
+    obj.titlebar_image,
+    1_500_000,
+    "Titlebar"
+  );
+  const fader_cap_image = pickDataImage(
+    obj.fader_cap_image,
+    750_000,
+    "Fader knob"
+  );
+  const keycap_image = pickDataImage(obj.keycap_image, 750_000, "Keycap");
+  const ticker_image = pickDataImage(obj.ticker_image, 1_500_000, "Ticker");
 
   const rawOpacity =
-    typeof obj.background_opacity === "number" ? obj.background_opacity : 0.22;
-  const background_opacity = Math.max(0.05, Math.min(0.85, rawOpacity));
+    typeof obj.background_opacity === "number" ? obj.background_opacity : 0.75;
+  const background_opacity = Math.max(0.05, Math.min(1.0, rawOpacity));
+
+  const rawPanelOpacity =
+    typeof obj.panel_opacity === "number" ? obj.panel_opacity : 0.52;
+  const panel_opacity = Math.max(0.0, Math.min(1.0, rawPanelOpacity));
 
   const rawId = typeof obj.id === "string" && obj.id.trim() ? obj.id : name;
   let id = sanitizeSkinId(rawId);
@@ -871,7 +1038,9 @@ export function parseImportedSkin(rawJson: string): SkinDefinition {
     id,
     name: name.slice(0, 40),
     author:
-      typeof obj.author === "string" ? obj.author.trim().slice(0, 32) : "Imported",
+      typeof obj.author === "string"
+        ? obj.author.trim().slice(0, 32)
+        : "Imported",
     builtin: false,
     colors,
     texture,
@@ -882,5 +1051,11 @@ export function parseImportedSkin(rawJson: string): SkinDefinition {
     lcd_glow,
     background_image,
     background_opacity,
+    background_fit,
+    panel_opacity,
+    titlebar_image,
+    fader_cap_image,
+    keycap_image,
+    ticker_image,
   };
 }

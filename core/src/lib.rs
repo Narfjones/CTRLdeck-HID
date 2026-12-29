@@ -17,5 +17,5 @@ pub use media::{DiscordStatus, MediaTransportAction, NowPlayingInfo};
 pub use protocol::{DeviceModel, HidInputReport, HidOutputReport};
 pub use skins::{
     SkinBevelStyle, SkinColors, SkinCornerStyle, SkinDefinition, SkinFaderCapStyle, SkinFontStyle,
-    SkinTexture,
+    SkinImageFit, SkinTexture,
 };

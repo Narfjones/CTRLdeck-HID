@@ -116,6 +116,8 @@ export type SkinBevelStyle = "winamp" | "flat" | "heavy";
 
 export type SkinFontStyle = "mono" | "clean" | "retro";
 
+export type SkinImageFit = "cover" | "contain" | "tile" | "stretch";
+
 export interface SkinColors {
   bg_canvas: string;
   bg_frame: string;
@@ -146,6 +148,12 @@ export interface SkinDefinition {
   lcd_glow?: boolean;
   background_image?: string | null;
   background_opacity: number;
+  background_fit?: SkinImageFit;
+  panel_opacity?: number;
+  titlebar_image?: string | null;
+  fader_cap_image?: string | null;
+  keycap_image?: string | null;
+  ticker_image?: string | null;
 }
 
 export interface AppConfig {

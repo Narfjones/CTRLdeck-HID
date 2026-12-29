@@ -131,7 +131,8 @@ body,
   position: absolute;
   inset: 0;
   background-image: var(--skin-bg-image);
-  background-size: cover;
+  background-size: var(--skin-bg-size, cover);
+  background-repeat: var(--skin-bg-repeat, no-repeat);
   background-position: center;
   opacity: var(--skin-bg-opacity);
   pointer-events: none;
@@ -2304,4 +2305,151 @@ input[type="range"] {
 [data-surface-mode="light"] .app-pill.selected {
   color: var(--text-primary);
 }
+
+/* ===================== WINAMP PER-ZONE ARTWORK INTEGRATION ===================== */
+[data-has-bg-image="on"] .deck-chassis {
+  backdrop-filter: blur(2px);
+}
+
+[data-has-bg-image="on"] .fader-ch-name,
+[data-has-bg-image="on"] .keycap-label {
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
+}
+
+[data-has-titlebar-image="on"] .windowshade-bar {
+  background:
+    linear-gradient(180deg, rgba(0, 0, 0, 0.36) 0%, rgba(0, 0, 0, 0.48) 100%),
+    var(--skin-titlebar-image) center / cover no-repeat;
+}
+
+[data-has-titlebar-image="on"] .windowshade-grooves {
+  opacity: 0.28;
+}
+
+[data-has-cap-image="on"] .fader-cap {
+  width: 34px;
+  height: 28px;
+  border: none;
+  border-radius: 0;
+  background: var(--skin-cap-image) center / contain no-repeat transparent;
+  box-shadow: none;
+  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.75));
+}
+
+[data-has-cap-image="on"] .faders-grid.cols-6 .fader-cap {
+  width: 26px;
+  height: 22px;
+}
+
+[data-has-cap-image="on"] .fader-cap-groove,
+[data-has-cap-image="on"] .fader-cap-slit {
+  display: none;
+}
+
+[data-has-keycap-image="on"] .macro-keycap {
+  background:
+    linear-gradient(180deg, rgba(0, 0, 0, 0.34) 0%, rgba(0, 0, 0, 0.56) 100%),
+    var(--skin-keycap-image) center / cover no-repeat;
+}
+
+[data-has-keycap-image="on"] .macro-keycap.selected {
+  background:
+    linear-gradient(180deg, rgba(0, 0, 0, 0.2) 0%, rgba(0, 0, 0, 0.48) 100%),
+    var(--skin-keycap-image) center / cover no-repeat;
+}
+
+[data-has-keycap-image="on"] .keycap-label,
+[data-has-keycap-image="on"] .keycap-sub,
+[data-has-keycap-image="on"] .keycap-index {
+  color: #f4f7fb;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+}
+
+[data-has-ticker-image="on"] .ticker-bar {
+  background:
+    linear-gradient(180deg, rgba(0, 0, 0, 0.36) 0%, rgba(0, 0, 0, 0.52) 100%),
+    var(--skin-ticker-image) center / cover no-repeat;
+}
+
+/* ===================== SKIN STUDIO ARTWORK SLOT UI ===================== */
+.skin-art-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 9px;
+  border-radius: var(--radius-ctrl);
+  background: var(--bg-recessed);
+  border: 1px solid var(--border-subtle);
+}
+
+.skin-slot-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.skin-image-slot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: var(--radius-ctrl);
+  background: var(--bg-lcd);
+  border: 1px solid var(--border-subtle);
+}
+
+.skin-image-thumb {
+  width: 34px;
+  height: 28px;
+  border-radius: 3px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-recessed);
+  color: var(--lcd-muted, var(--text-muted));
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  overflow: hidden;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+.skin-image-thumb.has-img {
+  border-color: var(--accent-border);
+}
+
+.skin-image-slot-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.skin-image-slot-title {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--lcd-text, var(--text-primary));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.skin-image-slot-hint {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  color: var(--lcd-muted, var(--text-muted));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.skin-image-slot-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
 

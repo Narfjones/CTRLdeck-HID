@@ -54,6 +54,10 @@ pub enum SkinBevelStyle {
     Heavy,
 }
 
+fn default_panel_opacity() -> f32 {
+    0.52
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SkinFontStyle {
@@ -61,6 +65,16 @@ pub enum SkinFontStyle {
     Mono,
     Clean,
     Retro,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SkinImageFit {
+    #[default]
+    Cover,
+    Contain,
+    Tile,
+    Stretch,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -101,12 +115,30 @@ pub struct SkinDefinition {
     pub font_style: SkinFontStyle,
     #[serde(default)]
     pub lcd_glow: bool,
-    /// Optional base64 data URL (PNG/JPEG/WebP) used as a custom chassis texture overlay.
+    /// Optional base64 data URL (PNG/JPEG/WebP) used as the main Winamp faceplate artwork.
     #[serde(default)]
     pub background_image: Option<String>,
-    /// Overlay opacity for `background_image` (clamped to 0.05..=0.85).
+    /// Visibility/opacity for `background_image` (clamped to 0.05..=1.0).
     #[serde(default = "default_bg_opacity")]
     pub background_opacity: f32,
+    /// How `background_image` is fitted across the deck faceplate.
+    #[serde(default)]
+    pub background_fit: SkinImageFit,
+    /// Panel tint opacity when `background_image` is active (0.0 = pure artwork, 1.0 = solid panels).
+    #[serde(default = "default_panel_opacity")]
+    pub panel_opacity: f32,
+    /// Optional Winamp-style custom top Windowshade titlebar image.
+    #[serde(default)]
+    pub titlebar_image: Option<String>,
+    /// Optional Winamp-style custom fader slider knob graphic (transparent PNG/WebP supported).
+    #[serde(default)]
+    pub fader_cap_image: Option<String>,
+    /// Optional custom macro keycap artwork texture.
+    #[serde(default)]
+    pub keycap_image: Option<String>,
+    /// Optional custom bottom Now Playing / Discord ticker bar image.
+    #[serde(default)]
+    pub ticker_image: Option<String>,
 }
 
 pub fn builtin_skins() -> Vec<SkinDefinition> {
@@ -138,7 +170,13 @@ pub fn builtin_skins() -> Vec<SkinDefinition> {
             font_style: SkinFontStyle::Mono,
             lcd_glow: false,
             background_image: None,
-            background_opacity: 0.22,
+            background_opacity: 0.75,
+            background_fit: SkinImageFit::Cover,
+            panel_opacity: 0.52,
+            titlebar_image: None,
+            fader_cap_image: None,
+            keycap_image: None,
+            ticker_image: None,
         },
         SkinDefinition {
             id: "winamp-classic".into(),
@@ -167,7 +205,13 @@ pub fn builtin_skins() -> Vec<SkinDefinition> {
             font_style: SkinFontStyle::Retro,
             lcd_glow: true,
             background_image: None,
-            background_opacity: 0.22,
+            background_opacity: 0.75,
+            background_fit: SkinImageFit::Cover,
+            panel_opacity: 0.52,
+            titlebar_image: None,
+            fader_cap_image: None,
+            keycap_image: None,
+            ticker_image: None,
         },
         SkinDefinition {
             id: "cyber-deck-2099".into(),
@@ -196,7 +240,13 @@ pub fn builtin_skins() -> Vec<SkinDefinition> {
             font_style: SkinFontStyle::Retro,
             lcd_glow: true,
             background_image: None,
-            background_opacity: 0.22,
+            background_opacity: 0.75,
+            background_fit: SkinImageFit::Cover,
+            panel_opacity: 0.52,
+            titlebar_image: None,
+            fader_cap_image: None,
+            keycap_image: None,
+            ticker_image: None,
         },
         SkinDefinition {
             id: "teenage-field".into(),
@@ -225,7 +275,13 @@ pub fn builtin_skins() -> Vec<SkinDefinition> {
             font_style: SkinFontStyle::Clean,
             lcd_glow: false,
             background_image: None,
-            background_opacity: 0.22,
+            background_opacity: 0.75,
+            background_fit: SkinImageFit::Cover,
+            panel_opacity: 0.52,
+            titlebar_image: None,
+            fader_cap_image: None,
+            keycap_image: None,
+            ticker_image: None,
         },
         SkinDefinition {
             id: "vintage-walnut-78".into(),
@@ -254,7 +310,13 @@ pub fn builtin_skins() -> Vec<SkinDefinition> {
             font_style: SkinFontStyle::Mono,
             lcd_glow: true,
             background_image: None,
-            background_opacity: 0.22,
+            background_opacity: 0.75,
+            background_fit: SkinImageFit::Cover,
+            panel_opacity: 0.52,
+            titlebar_image: None,
+            fader_cap_image: None,
+            keycap_image: None,
+            ticker_image: None,
         },
         SkinDefinition {
             id: "dmg-pocket-89".into(),
@@ -283,7 +345,13 @@ pub fn builtin_skins() -> Vec<SkinDefinition> {
             font_style: SkinFontStyle::Retro,
             lcd_glow: false,
             background_image: None,
-            background_opacity: 0.22,
+            background_opacity: 0.75,
+            background_fit: SkinImageFit::Cover,
+            panel_opacity: 0.52,
+            titlebar_image: None,
+            fader_cap_image: None,
+            keycap_image: None,
+            ticker_image: None,
         },
         SkinDefinition {
             id: "vapor-cassette".into(),
@@ -312,7 +380,13 @@ pub fn builtin_skins() -> Vec<SkinDefinition> {
             font_style: SkinFontStyle::Mono,
             lcd_glow: true,
             background_image: None,
-            background_opacity: 0.22,
+            background_opacity: 0.75,
+            background_fit: SkinImageFit::Cover,
+            panel_opacity: 0.52,
+            titlebar_image: None,
+            fader_cap_image: None,
+            keycap_image: None,
+            ticker_image: None,
         },
         SkinDefinition {
             id: "nordic-studio".into(),
@@ -341,7 +415,13 @@ pub fn builtin_skins() -> Vec<SkinDefinition> {
             font_style: SkinFontStyle::Clean,
             lcd_glow: false,
             background_image: None,
-            background_opacity: 0.22,
+            background_opacity: 0.75,
+            background_fit: SkinImageFit::Cover,
+            panel_opacity: 0.52,
+            titlebar_image: None,
+            fader_cap_image: None,
+            keycap_image: None,
+            ticker_image: None,
         },
         SkinDefinition {
             id: "tactical-olive".into(),
@@ -370,7 +450,13 @@ pub fn builtin_skins() -> Vec<SkinDefinition> {
             font_style: SkinFontStyle::Retro,
             lcd_glow: false,
             background_image: None,
-            background_opacity: 0.22,
+            background_opacity: 0.75,
+            background_fit: SkinImageFit::Cover,
+            panel_opacity: 0.52,
+            titlebar_image: None,
+            fader_cap_image: None,
+            keycap_image: None,
+            ticker_image: None,
         },
         SkinDefinition {
             id: "blueprint-cad".into(),
@@ -399,7 +485,13 @@ pub fn builtin_skins() -> Vec<SkinDefinition> {
             font_style: SkinFontStyle::Mono,
             lcd_glow: true,
             background_image: None,
-            background_opacity: 0.22,
+            background_opacity: 0.75,
+            background_fit: SkinImageFit::Cover,
+            panel_opacity: 0.52,
+            titlebar_image: None,
+            fader_cap_image: None,
+            keycap_image: None,
+            ticker_image: None,
         },
         SkinDefinition {
             id: "obsidian-green".into(),
@@ -428,7 +520,13 @@ pub fn builtin_skins() -> Vec<SkinDefinition> {
             font_style: SkinFontStyle::Mono,
             lcd_glow: true,
             background_image: None,
-            background_opacity: 0.22,
+            background_opacity: 0.75,
+            background_fit: SkinImageFit::Cover,
+            panel_opacity: 0.52,
+            titlebar_image: None,
+            fader_cap_image: None,
+            keycap_image: None,
+            ticker_image: None,
         },
         SkinDefinition {
             id: "studio-crimson".into(),
@@ -457,7 +555,13 @@ pub fn builtin_skins() -> Vec<SkinDefinition> {
             font_style: SkinFontStyle::Clean,
             lcd_glow: false,
             background_image: None,
-            background_opacity: 0.22,
+            background_opacity: 0.75,
+            background_fit: SkinImageFit::Cover,
+            panel_opacity: 0.52,
+            titlebar_image: None,
+            fader_cap_image: None,
+            keycap_image: None,
+            ticker_image: None,
         },
         SkinDefinition {
             id: "crt-amber".into(),
@@ -486,7 +590,13 @@ pub fn builtin_skins() -> Vec<SkinDefinition> {
             font_style: SkinFontStyle::Retro,
             lcd_glow: true,
             background_image: None,
-            background_opacity: 0.22,
+            background_opacity: 0.75,
+            background_fit: SkinImageFit::Cover,
+            panel_opacity: 0.52,
+            titlebar_image: None,
+            fader_cap_image: None,
+            keycap_image: None,
+            ticker_image: None,
         },
         SkinDefinition {
             id: "brushed-titanium".into(),
@@ -515,7 +625,13 @@ pub fn builtin_skins() -> Vec<SkinDefinition> {
             font_style: SkinFontStyle::Clean,
             lcd_glow: false,
             background_image: None,
-            background_opacity: 0.22,
+            background_opacity: 0.75,
+            background_fit: SkinImageFit::Cover,
+            panel_opacity: 0.52,
+            titlebar_image: None,
+            fader_cap_image: None,
+            keycap_image: None,
+            ticker_image: None,
         },
     ]
 }
@@ -570,7 +686,8 @@ pub fn load_all_skins(skins_dir: &Path) -> Vec<SkinDefinition> {
                     skin.id = format!("{}-custom", skin.id);
                 }
                 skin.builtin = false;
-                skin.background_opacity = skin.background_opacity.clamp(0.05, 0.85);
+                skin.background_opacity = skin.background_opacity.clamp(0.05, 1.0);
+                skin.panel_opacity = skin.panel_opacity.clamp(0.0, 1.0);
                 custom.push(skin);
             }
         }
@@ -578,6 +695,22 @@ pub fn load_all_skins(skins_dir: &Path) -> Vec<SkinDefinition> {
     custom.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
     skins.extend(custom);
     skins
+}
+
+fn validate_image_slot(
+    slot: &mut Option<String>,
+    max_len: usize,
+    label: &str,
+) -> Result<(), String> {
+    if let Some(img) = slot.as_ref() {
+        if img.len() > max_len {
+            return Err(format!("{label} image is too large"));
+        }
+        if !img.starts_with("data:image/") {
+            *slot = None;
+        }
+    }
+    Ok(())
 }
 
 /// Save a custom skin JSON file to `<skins_dir>/<id>.json`.
@@ -601,16 +734,27 @@ pub fn save_custom_skin(
     skin.name = skin.name.trim().chars().take(40).collect();
     skin.author = skin.author.trim().chars().take(32).collect();
     skin.builtin = false;
-    skin.background_opacity = skin.background_opacity.clamp(0.05, 0.85);
+    skin.background_opacity = skin.background_opacity.clamp(0.05, 1.0);
+    skin.panel_opacity = skin.panel_opacity.clamp(0.0, 1.0);
 
-    // Guard against huge embedded background images (>2.5 MB base64)
-    if let Some(img) = &skin.background_image {
-        if img.len() > 2_500_000 {
-            return Err("Background image is too large (max ~1.8 MB)".into());
-        }
-        if !img.starts_with("data:image/") {
-            skin.background_image = None;
-        }
+    validate_image_slot(&mut skin.background_image, 2_500_000, "Faceplate")?;
+    validate_image_slot(&mut skin.titlebar_image, 1_500_000, "Titlebar")?;
+    validate_image_slot(&mut skin.fader_cap_image, 750_000, "Fader knob")?;
+    validate_image_slot(&mut skin.keycap_image, 750_000, "Keycap")?;
+    validate_image_slot(&mut skin.ticker_image, 1_500_000, "Ticker")?;
+
+    let total_img_bytes: usize = [
+        &skin.background_image,
+        &skin.titlebar_image,
+        &skin.fader_cap_image,
+        &skin.keycap_image,
+        &skin.ticker_image,
+    ]
+    .iter()
+    .filter_map(|s| s.as_ref().map(|v| v.len()))
+    .sum();
+    if total_img_bytes > 5_000_000 {
+        return Err("Combined skin artwork exceeds the 3.6 MB skin limit".into());
     }
 
     fs::create_dir_all(skins_dir).map_err(|e| format!("Could not create skins folder: {e}"))?;

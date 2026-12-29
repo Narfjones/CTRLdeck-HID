@@ -756,7 +756,11 @@ class BrowserMockBackend {
     clean.builtin = false;
     clean.background_opacity = Math.max(
       0.05,
-      Math.min(0.85, clean.background_opacity ?? 0.22)
+      Math.min(1.0, clean.background_opacity ?? 0.75)
+    );
+    clean.panel_opacity = Math.max(
+      0.0,
+      Math.min(1.0, clean.panel_opacity ?? 0.52)
     );
     const customs = this.loadCustomSkins().filter((s) => s.id !== clean.id);
     customs.push(clean);

@@ -18,6 +18,7 @@ import {
   exportSkinFile,
   generateRandomSkinDraft,
   mixHex,
+  optimizeSkinImageFile,
   parseImportedSkin,
   relativeLuminance,
 } from "../skins";
@@ -28,8 +29,67 @@ import type {
   SkinDefinition,
   SkinFaderCapStyle,
   SkinFontStyle,
+  SkinImageFit,
   SkinTexture,
 } from "../types";
+
+type ImageSlotKey =
+  | "background_image"
+  | "titlebar_image"
+  | "fader_cap_image"
+  | "keycap_image"
+  | "ticker_image";
+
+const IMAGE_SLOT_CONFIG: Record<
+  ImageSlotKey,
+  {
+    label: string;
+    hint: string;
+    maxWidth: number;
+    maxHeight: number;
+    preserveAlpha?: boolean;
+  }
+> = {
+  background_image: {
+    label: "Deck Faceplate",
+    hint: "Full chassis & rack artwork",
+    maxWidth: 1440,
+    maxHeight: 900,
+  },
+  titlebar_image: {
+    label: "Title Bar Banner",
+    hint: "Top Windowshade strip",
+    maxWidth: 1200,
+    maxHeight: 160,
+  },
+  fader_cap_image: {
+    label: "Fader Knob Sprite",
+    hint: "Transparent PNG slider thumb",
+    maxWidth: 128,
+    maxHeight: 128,
+    preserveAlpha: true,
+  },
+  keycap_image: {
+    label: "Macro Key Texture",
+    hint: "Custom button face artwork",
+    maxWidth: 256,
+    maxHeight: 256,
+    preserveAlpha: true,
+  },
+  ticker_image: {
+    label: "Bottom Ticker Strip",
+    hint: "Now Playing & Discord bar",
+    maxWidth: 1200,
+    maxHeight: 160,
+  },
+};
+
+const FIT_OPTIONS: Array<{ id: SkinImageFit; label: string }> = [
+  { id: "cover", label: "Fill" },
+  { id: "contain", label: "Fit" },
+  { id: "tile", label: "Tile" },
+  { id: "stretch", label: "Stretch" },
+];
 
 interface Props {
   skins: SkinDefinition[];
@@ -95,6 +155,7 @@ export const SkinDrawer: React.FC<Props> = ({
 
   const importInputRef = useRef<HTMLInputElement | null>(null);
   const imageInputRef = useRef<HTMLInputElement | null>(null);
+  const activeImageSlotRef = useRef<ImageSlotKey>("background_image");
 
   const activeSkin = skins.find((s) => s.id === activeSkinId) ?? skins[0];
 
@@ -133,6 +194,8 @@ export const SkinDrawer: React.FC<Props> = ({
       bevel_style: found.bevel_style ?? "winamp",
       font_style: found.font_style ?? "mono",
       lcd_glow: Boolean(found.lcd_glow),
+      background_fit: found.background_fit ?? "cover",
+      panel_opacity: found.panel_opacity ?? 0.52,
     }));
   };
 
@@ -193,36 +256,42 @@ export const SkinDrawer: React.FC<Props> = ({
     }
   };
 
-  const handleFaceplateImageUpload = (
+  const openImagePicker = (slot: ImageSlotKey) => {
+    activeImageSlotRef.current = slot;
+    imageInputRef.current?.click();
+  };
+
+  const handleImageSlotUpload = async (
     e: React.ChangeEvent<HTMLInputElement>
   ) => {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file || !draft) return;
 
-    if (file.size > 1_800_000) {
+    const slot = activeImageSlotRef.current;
+    const cfg = IMAGE_SLOT_CONFIG[slot];
+    setFeedback(null);
+
+    try {
+      const dataUrl = await optimizeSkinImageFile(file, {
+        maxWidth: cfg.maxWidth,
+        maxHeight: cfg.maxHeight,
+        preserveAlpha: cfg.preserveAlpha,
+      });
+      updateDraft((prev) => {
+        const next: SkinDefinition = { ...prev, [slot]: dataUrl };
+        if (slot === "background_image" && !prev.background_image) {
+          next.background_opacity = 0.85;
+          next.panel_opacity = 0.42;
+        }
+        return next;
+      });
+    } catch (err) {
       setFeedback({
         kind: "error",
-        text: "Image must be under 1.8 MB (PNG, JPG, or WebP).",
+        text: err instanceof Error ? err.message : "Could not load image file.",
       });
-      return;
     }
-
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        setFeedback(null);
-        updateDraft((prev) => ({
-          ...prev,
-          background_image: reader.result as string,
-          background_opacity: prev.background_opacity || 0.24,
-        }));
-      }
-    };
-    reader.onerror = () => {
-      setFeedback({ kind: "error", text: "Could not read image file." });
-    };
-    reader.readAsDataURL(file);
   };
 
   const handleDelete = async (e: React.MouseEvent, skin: SkinDefinition) => {
@@ -316,9 +385,9 @@ export const SkinDrawer: React.FC<Props> = ({
       <input
         ref={imageInputRef}
         type="file"
-        accept="image/png,image/jpeg,image/webp"
+        accept="image/png,image/jpeg,image/webp,image/gif"
         style={{ display: "none" }}
-        onChange={handleFaceplateImageUpload}
+        onChange={(e) => void handleImageSlotUpload(e)}
       />
 
       <div className="inspector-scroll">
@@ -685,55 +754,135 @@ export const SkinDrawer: React.FC<Props> = ({
 
             <div className="panel-section">
               <div className="section-label">
-                <span>Faceplate Artwork</span>
-                <span className="mono">Optional</span>
-              </div>
-              <div className="field-row">
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  style={{ flex: 1 }}
-                  onClick={() => imageInputRef.current?.click()}
-                >
-                  <ImageIcon size={12} />
-                  {draft.background_image ? "Replace Image" : "Upload Image"}
-                </button>
-                {draft.background_image && (
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-danger"
-                    onClick={() =>
-                      updateDraft((p) => ({ ...p, background_image: null }))
-                    }
-                  >
-                    Clear
-                  </button>
-                )}
+                <span>Winamp Artwork Slots</span>
+                <span className="mono">Auto-Fit</span>
               </div>
 
+              {/* Primary Deck Faceplate Image */}
+              <ImageSlotRow
+                label={IMAGE_SLOT_CONFIG.background_image.label}
+                hint={IMAGE_SLOT_CONFIG.background_image.hint}
+                image={draft.background_image}
+                onUpload={() => openImagePicker("background_image")}
+                onClear={() =>
+                  updateDraft((p) => ({ ...p, background_image: null }))
+                }
+              />
+
               {draft.background_image && (
-                <div className="field-col" style={{ marginTop: 4 }}>
-                  <div className="field-caption">
-                    <span>Overlay Opacity</span>
-                    <span className="mono">
-                      {Math.round(draft.background_opacity * 100)}%
-                    </span>
+                <div className="skin-art-controls">
+                  <div className="field-col">
+                    <div className="field-caption">
+                      <span>Image Fit</span>
+                    </div>
+                    <div className="skin-seg-row">
+                      {FIT_OPTIONS.map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          className={`skin-seg-btn ${
+                            (draft.background_fit ?? "cover") === opt.id
+                              ? "active"
+                              : ""
+                          }`}
+                          onClick={() =>
+                            updateDraft((p) => ({
+                              ...p,
+                              background_fit: opt.id,
+                            }))
+                          }
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                  <input
-                    type="range"
-                    min={0.05}
-                    max={0.85}
-                    step={0.01}
-                    value={draft.background_opacity}
-                    onChange={(e) =>
-                      updateDraft((p) => ({
-                        ...p,
-                        background_opacity: Number(e.target.value),
-                      }))
-                    }
-                  />
+
+                  <div className="field-col">
+                    <div className="field-caption">
+                      <span>Artwork Strength</span>
+                      <span className="mono">
+                        {Math.round(draft.background_opacity * 100)}%
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0.05}
+                      max={1.0}
+                      step={0.01}
+                      value={draft.background_opacity}
+                      onChange={(e) =>
+                        updateDraft((p) => ({
+                          ...p,
+                          background_opacity: Number(e.target.value),
+                        }))
+                      }
+                    />
+                  </div>
+
+                  <div className="field-col">
+                    <div className="field-caption">
+                      <span>Panel Tint (0% = Pure Art)</span>
+                      <span className="mono">
+                        {Math.round((draft.panel_opacity ?? 0.52) * 100)}%
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0.0}
+                      max={1.0}
+                      step={0.01}
+                      value={draft.panel_opacity ?? 0.52}
+                      onChange={(e) =>
+                        updateDraft((p) => ({
+                          ...p,
+                          panel_opacity: Number(e.target.value),
+                        }))
+                      }
+                    />
+                  </div>
                 </div>
               )}
+
+              {/* Classic Per-Zone Winamp Bitmap Slots */}
+              <div className="skin-slot-stack">
+                <ImageSlotRow
+                  label={IMAGE_SLOT_CONFIG.titlebar_image.label}
+                  hint={IMAGE_SLOT_CONFIG.titlebar_image.hint}
+                  image={draft.titlebar_image}
+                  onUpload={() => openImagePicker("titlebar_image")}
+                  onClear={() =>
+                    updateDraft((p) => ({ ...p, titlebar_image: null }))
+                  }
+                />
+                <ImageSlotRow
+                  label={IMAGE_SLOT_CONFIG.fader_cap_image.label}
+                  hint={IMAGE_SLOT_CONFIG.fader_cap_image.hint}
+                  image={draft.fader_cap_image}
+                  onUpload={() => openImagePicker("fader_cap_image")}
+                  onClear={() =>
+                    updateDraft((p) => ({ ...p, fader_cap_image: null }))
+                  }
+                />
+                <ImageSlotRow
+                  label={IMAGE_SLOT_CONFIG.keycap_image.label}
+                  hint={IMAGE_SLOT_CONFIG.keycap_image.hint}
+                  image={draft.keycap_image}
+                  onUpload={() => openImagePicker("keycap_image")}
+                  onClear={() =>
+                    updateDraft((p) => ({ ...p, keycap_image: null }))
+                  }
+                />
+                <ImageSlotRow
+                  label={IMAGE_SLOT_CONFIG.ticker_image.label}
+                  hint={IMAGE_SLOT_CONFIG.ticker_image.hint}
+                  image={draft.ticker_image}
+                  onUpload={() => openImagePicker("ticker_image")}
+                  onClear={() =>
+                    updateDraft((p) => ({ ...p, ticker_image: null }))
+                  }
+                />
+              </div>
             </div>
 
             <div className="skin-editor-footer">
@@ -762,6 +911,57 @@ export const SkinDrawer: React.FC<Props> = ({
   );
 };
 
+interface ImageSlotRowProps {
+  label: string;
+  hint: string;
+  image?: string | null;
+  onUpload: () => void;
+  onClear: () => void;
+}
+
+const ImageSlotRow: React.FC<ImageSlotRowProps> = ({
+  label,
+  hint,
+  image,
+  onUpload,
+  onClear,
+}) => (
+  <div className="skin-image-slot">
+    <div
+      className={`skin-image-thumb ${image ? "has-img" : ""}`}
+      style={image ? { backgroundImage: `url("${image}")` } : undefined}
+      aria-hidden="true"
+    >
+      {!image && <ImageIcon size={14} />}
+    </div>
+    <div className="skin-image-slot-meta">
+      <div className="skin-image-slot-title">{label}</div>
+      <div className="skin-image-slot-hint">{hint}</div>
+    </div>
+    <div className="skin-image-slot-actions">
+      <button
+        type="button"
+        className="btn btn-sm"
+        onClick={onUpload}
+        title={image ? `Replace ${label}` : `Upload ${label}`}
+      >
+        {image ? "Swap" : "Add"}
+      </button>
+      {image && (
+        <button
+          type="button"
+          className="skin-mini-btn danger"
+          onClick={onClear}
+          title={`Remove ${label}`}
+          aria-label={`Remove ${label}`}
+        >
+          <X size={12} />
+        </button>
+      )}
+    </div>
+  </div>
+);
+
 interface SkinCardProps {
   skin: SkinDefinition;
   active: boolean;
@@ -780,6 +980,13 @@ const SkinCard: React.FC<SkinCardProps> = ({
   onDelete,
 }) => {
   const cap = skin.fader_cap_style ?? "metallic";
+  const hasAnyArt = Boolean(
+    skin.background_image ||
+      skin.titlebar_image ||
+      skin.fader_cap_image ||
+      skin.keycap_image ||
+      skin.ticker_image
+  );
   return (
     <div
       role="button"
@@ -809,7 +1016,7 @@ const SkinCard: React.FC<SkinCardProps> = ({
         <div className="skin-card-sub">
           {skin.texture} · {cap}
           {skin.lcd_glow ? " · glow" : ""}
-          {skin.background_image ? " · img" : ""}
+          {hasAnyArt ? " · art" : ""}
         </div>
       </div>
 
