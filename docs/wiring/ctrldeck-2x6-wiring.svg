@@ -1,0 +1,307 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="556" viewBox="0 0 1120 556">
+  <style>
+    .title { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 19px; font-weight: 800; letter-spacing: 0.02em; }
+    .sub { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; font-weight: 500; }
+    .sec-title { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; font-weight: 700; letter-spacing: 0.04em; }
+    .pin-label { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; font-weight: 600; }
+    .key-lbl { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; font-weight: 700; }
+    .small-lbl { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; font-weight: 600; }
+    .tiny-lbl { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 9.5px; font-weight: 700; }
+    .board-pin { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; }
+  </style>
+
+  <!-- Crisp off-white technical manual canvas -->
+  <rect x="0" y="0" width="1120" height="556" fill="#F8FAFC" />
+  <defs>
+    <pattern id="gridPattern" width="20" height="20" patternUnits="userSpaceOnUse">
+      <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#E2E8F0" stroke-width="0.7" />
+    </pattern>
+  </defs>
+  <rect x="0" y="0" width="1120" height="556" fill="url(#gridPattern)" opacity="0.65" />
+
+  <!-- Header -->
+  <text x="560" y="28" text-anchor="middle" fill="#0F172A" class="title">CTRLdeck 2x6 — Arduino Pro Micro Wiring Diagram</text>
+  <text x="560" y="45" text-anchor="middle" fill="#475569" class="sub">ATmega32U4 Raw HID (MODEL_2X6) · 2× 10k Linear Faders · 3×2 COL2ROW Key Matrix</text>
+
+  <!-- Section Frames -->
+  <rect x="20" y="60" width="356" height="332" rx="8" fill="#FFFFFF" fill-opacity="0.92" stroke="#CBD5E1" stroke-width="1.5" />
+  <text x="198" y="80" text-anchor="middle" fill="#0F172A" class="sec-title">3×2 MACRO KEY MATRIX (6× 1N4148)</text>
+
+  <rect x="20" y="404" width="356" height="94" rx="8" fill="#FFFFFF" fill-opacity="0.96" stroke="#CBD5E1" stroke-width="1.5" />
+  <text x="198" y="423" text-anchor="middle" fill="#0F172A" class="sec-title">DIODE POLARITY (COL2ROW)</text>
+
+  <rect x="706" y="60" width="394" height="438" rx="8" fill="#FFFFFF" fill-opacity="0.92" stroke="#CBD5E1" stroke-width="1.5" />
+  <text x="903" y="80" text-anchor="middle" fill="#0F172A" class="sec-title">2× 10kΩ LINEAR SLIDE POTENTIOMETERS (B10K)</text>
+
+  <!-- Columns (Blue) -->
+  <g>
+    <line x1="148" y1="96" x2="148" y2="328" stroke="#2563EB" stroke-width="2.4" />
+    <polyline points="148,96 476,96 476,236 496,236" fill="none" stroke="#2563EB" stroke-width="2.4" stroke-linejoin="round" />
+    <text x="148" y="374" text-anchor="middle" fill="#1D4ED8" class="pin-label">C1→D2</text>
+    <circle cx="148" cy="176" r="3" fill="#2563EB" />
+    <circle cx="148" cy="252" r="3" fill="#2563EB" />
+    <circle cx="148" cy="328" r="3" fill="#2563EB" />
+    <line x1="256" y1="108" x2="256" y2="328" stroke="#2563EB" stroke-width="2.4" />
+    <polyline points="256,108 464,108 464,258 496,258" fill="none" stroke="#2563EB" stroke-width="2.4" stroke-linejoin="round" />
+    <text x="256" y="374" text-anchor="middle" fill="#1D4ED8" class="pin-label">C2→D3</text>
+    <circle cx="256" cy="176" r="3" fill="#2563EB" />
+    <circle cx="256" cy="252" r="3" fill="#2563EB" />
+    <circle cx="256" cy="328" r="3" fill="#2563EB" />
+  </g>
+  <!-- Rows (Green) -->
+  <g>
+    <line x1="86" y1="190" x2="406" y2="190" stroke="#16A34A" stroke-width="2.4" />
+    <polyline points="406,190 406,390 496,390" fill="none" stroke="#16A34A" stroke-width="2.4" stroke-linejoin="round" />
+    <rect x="352" y="181" width="46" height="17" rx="3" fill="#DCFCE7" stroke="#86EFAC" stroke-width="1" />
+    <text x="375" y="193" text-anchor="middle" fill="#15803D" class="small-lbl">R1→D9</text>
+    <line x1="86" y1="266" x2="418" y2="266" stroke="#16A34A" stroke-width="2.4" />
+    <polyline points="418,266 418,368 496,368" fill="none" stroke="#16A34A" stroke-width="2.4" stroke-linejoin="round" />
+    <rect x="352" y="257" width="46" height="17" rx="3" fill="#DCFCE7" stroke="#86EFAC" stroke-width="1" />
+    <text x="375" y="269" text-anchor="middle" fill="#15803D" class="small-lbl">R2→D8</text>
+    <line x1="86" y1="342" x2="430" y2="342" stroke="#16A34A" stroke-width="2.4" />
+    <polyline points="430,342 430,346 496,346" fill="none" stroke="#16A34A" stroke-width="2.4" stroke-linejoin="round" />
+    <rect x="352" y="333" width="46" height="17" rx="3" fill="#DCFCE7" stroke="#86EFAC" stroke-width="1" />
+    <text x="375" y="345" text-anchor="middle" fill="#15803D" class="small-lbl">R3→D7</text>
+  </g>
+  <!-- Mechanical Switches + 1N4148 Diodes -->
+  <g>
+    <text x="114" y="164" text-anchor="middle" fill="#0F172A" class="key-lbl">M1</text>
+    <line x1="92" y1="190" x2="92" y2="176" stroke="#16A34A" stroke-width="2" />
+    <circle cx="92" cy="190" r="2.8" fill="#16A34A" />
+    <line x1="92" y1="176" x2="100" y2="176" stroke="#0F172A" stroke-width="1.8" />
+    <circle cx="102" cy="176" r="2.2" fill="#FFFFFF" stroke="#0F172A" stroke-width="1.6" />
+    <line x1="104" y1="175" x2="120" y2="168" stroke="#0F172A" stroke-width="1.8" />
+    <line x1="112" y1="166" x2="112" y2="171" stroke="#0F172A" stroke-width="1.5" />
+    <line x1="107" y1="166" x2="117" y2="166" stroke="#0F172A" stroke-width="1.8" />
+    <circle cx="122" cy="176" r="2.2" fill="#FFFFFF" stroke="#0F172A" stroke-width="1.6" />
+    <line x1="124" y1="176" x2="131" y2="176" stroke="#0F172A" stroke-width="1.8" />
+    <polygon points="131,171 131,181 140,176" fill="#0F172A" />
+    <line x1="141" y1="170.5" x2="141" y2="181.5" stroke="#0F172A" stroke-width="2.2" />
+    <line x1="142" y1="176" x2="148" y2="176" stroke="#2563EB" stroke-width="2" />
+    <text x="222" y="164" text-anchor="middle" fill="#0F172A" class="key-lbl">M2</text>
+    <line x1="200" y1="190" x2="200" y2="176" stroke="#16A34A" stroke-width="2" />
+    <circle cx="200" cy="190" r="2.8" fill="#16A34A" />
+    <line x1="200" y1="176" x2="208" y2="176" stroke="#0F172A" stroke-width="1.8" />
+    <circle cx="210" cy="176" r="2.2" fill="#FFFFFF" stroke="#0F172A" stroke-width="1.6" />
+    <line x1="212" y1="175" x2="228" y2="168" stroke="#0F172A" stroke-width="1.8" />
+    <line x1="220" y1="166" x2="220" y2="171" stroke="#0F172A" stroke-width="1.5" />
+    <line x1="215" y1="166" x2="225" y2="166" stroke="#0F172A" stroke-width="1.8" />
+    <circle cx="230" cy="176" r="2.2" fill="#FFFFFF" stroke="#0F172A" stroke-width="1.6" />
+    <line x1="232" y1="176" x2="239" y2="176" stroke="#0F172A" stroke-width="1.8" />
+    <polygon points="239,171 239,181 248,176" fill="#0F172A" />
+    <line x1="249" y1="170.5" x2="249" y2="181.5" stroke="#0F172A" stroke-width="2.2" />
+    <line x1="250" y1="176" x2="256" y2="176" stroke="#2563EB" stroke-width="2" />
+    <text x="114" y="240" text-anchor="middle" fill="#0F172A" class="key-lbl">M3</text>
+    <line x1="92" y1="266" x2="92" y2="252" stroke="#16A34A" stroke-width="2" />
+    <circle cx="92" cy="266" r="2.8" fill="#16A34A" />
+    <line x1="92" y1="252" x2="100" y2="252" stroke="#0F172A" stroke-width="1.8" />
+    <circle cx="102" cy="252" r="2.2" fill="#FFFFFF" stroke="#0F172A" stroke-width="1.6" />
+    <line x1="104" y1="251" x2="120" y2="244" stroke="#0F172A" stroke-width="1.8" />
+    <line x1="112" y1="242" x2="112" y2="247" stroke="#0F172A" stroke-width="1.5" />
+    <line x1="107" y1="242" x2="117" y2="242" stroke="#0F172A" stroke-width="1.8" />
+    <circle cx="122" cy="252" r="2.2" fill="#FFFFFF" stroke="#0F172A" stroke-width="1.6" />
+    <line x1="124" y1="252" x2="131" y2="252" stroke="#0F172A" stroke-width="1.8" />
+    <polygon points="131,247 131,257 140,252" fill="#0F172A" />
+    <line x1="141" y1="246.5" x2="141" y2="257.5" stroke="#0F172A" stroke-width="2.2" />
+    <line x1="142" y1="252" x2="148" y2="252" stroke="#2563EB" stroke-width="2" />
+    <text x="222" y="240" text-anchor="middle" fill="#0F172A" class="key-lbl">M4</text>
+    <line x1="200" y1="266" x2="200" y2="252" stroke="#16A34A" stroke-width="2" />
+    <circle cx="200" cy="266" r="2.8" fill="#16A34A" />
+    <line x1="200" y1="252" x2="208" y2="252" stroke="#0F172A" stroke-width="1.8" />
+    <circle cx="210" cy="252" r="2.2" fill="#FFFFFF" stroke="#0F172A" stroke-width="1.6" />
+    <line x1="212" y1="251" x2="228" y2="244" stroke="#0F172A" stroke-width="1.8" />
+    <line x1="220" y1="242" x2="220" y2="247" stroke="#0F172A" stroke-width="1.5" />
+    <line x1="215" y1="242" x2="225" y2="242" stroke="#0F172A" stroke-width="1.8" />
+    <circle cx="230" cy="252" r="2.2" fill="#FFFFFF" stroke="#0F172A" stroke-width="1.6" />
+    <line x1="232" y1="252" x2="239" y2="252" stroke="#0F172A" stroke-width="1.8" />
+    <polygon points="239,247 239,257 248,252" fill="#0F172A" />
+    <line x1="249" y1="246.5" x2="249" y2="257.5" stroke="#0F172A" stroke-width="2.2" />
+    <line x1="250" y1="252" x2="256" y2="252" stroke="#2563EB" stroke-width="2" />
+    <text x="114" y="316" text-anchor="middle" fill="#0F172A" class="key-lbl">M5</text>
+    <line x1="92" y1="342" x2="92" y2="328" stroke="#16A34A" stroke-width="2" />
+    <circle cx="92" cy="342" r="2.8" fill="#16A34A" />
+    <line x1="92" y1="328" x2="100" y2="328" stroke="#0F172A" stroke-width="1.8" />
+    <circle cx="102" cy="328" r="2.2" fill="#FFFFFF" stroke="#0F172A" stroke-width="1.6" />
+    <line x1="104" y1="327" x2="120" y2="320" stroke="#0F172A" stroke-width="1.8" />
+    <line x1="112" y1="318" x2="112" y2="323" stroke="#0F172A" stroke-width="1.5" />
+    <line x1="107" y1="318" x2="117" y2="318" stroke="#0F172A" stroke-width="1.8" />
+    <circle cx="122" cy="328" r="2.2" fill="#FFFFFF" stroke="#0F172A" stroke-width="1.6" />
+    <line x1="124" y1="328" x2="131" y2="328" stroke="#0F172A" stroke-width="1.8" />
+    <polygon points="131,323 131,333 140,328" fill="#0F172A" />
+    <line x1="141" y1="322.5" x2="141" y2="333.5" stroke="#0F172A" stroke-width="2.2" />
+    <line x1="142" y1="328" x2="148" y2="328" stroke="#2563EB" stroke-width="2" />
+    <text x="222" y="316" text-anchor="middle" fill="#0F172A" class="key-lbl">M6</text>
+    <line x1="200" y1="342" x2="200" y2="328" stroke="#16A34A" stroke-width="2" />
+    <circle cx="200" cy="342" r="2.8" fill="#16A34A" />
+    <line x1="200" y1="328" x2="208" y2="328" stroke="#0F172A" stroke-width="1.8" />
+    <circle cx="210" cy="328" r="2.2" fill="#FFFFFF" stroke="#0F172A" stroke-width="1.6" />
+    <line x1="212" y1="327" x2="228" y2="320" stroke="#0F172A" stroke-width="1.8" />
+    <line x1="220" y1="318" x2="220" y2="323" stroke="#0F172A" stroke-width="1.5" />
+    <line x1="215" y1="318" x2="225" y2="318" stroke="#0F172A" stroke-width="1.8" />
+    <circle cx="230" cy="328" r="2.2" fill="#FFFFFF" stroke="#0F172A" stroke-width="1.6" />
+    <line x1="232" y1="328" x2="239" y2="328" stroke="#0F172A" stroke-width="1.8" />
+    <polygon points="239,323 239,333 248,328" fill="#0F172A" />
+    <line x1="249" y1="322.5" x2="249" y2="333.5" stroke="#0F172A" stroke-width="2.2" />
+    <line x1="250" y1="328" x2="256" y2="328" stroke="#2563EB" stroke-width="2" />
+  </g>
+  <!-- Diode Polarity Inset -->
+  <g>
+    <line x1="36" y1="454" x2="88" y2="454" stroke="#16A34A" stroke-width="3" />
+    <circle cx="88" cy="454" r="3.5" fill="#16A34A" />
+    <text x="62" y="445" text-anchor="middle" fill="#15803D" class="small-lbl">ROW</text>
+    <text x="62" y="472" text-anchor="middle" fill="#475569" class="small-lbl">(D9–D7)</text>
+
+    <line x1="88" y1="454" x2="104" y2="454" stroke="#0F172A" stroke-width="2.2" />
+    <circle cx="106" cy="454" r="3" fill="#FFFFFF" stroke="#0F172A" stroke-width="2" />
+    <line x1="108" y1="452" x2="140" y2="440" stroke="#0F172A" stroke-width="2.2" />
+    <line x1="124" y1="434" x2="124" y2="444" stroke="#0F172A" stroke-width="2" />
+    <line x1="114" y1="434" x2="134" y2="434" stroke="#0F172A" stroke-width="2.4" />
+    <circle cx="144" cy="454" r="3" fill="#FFFFFF" stroke="#0F172A" stroke-width="2" />
+    <line x1="147" y1="454" x2="188" y2="454" stroke="#0F172A" stroke-width="2.2" />
+    <text x="125" y="476" text-anchor="middle" fill="#334155" class="small-lbl">Switch</text>
+
+    <polygon points="188,442 188,466 212,454" fill="#0F172A" />
+    <line x1="214" y1="441" x2="214" y2="467" stroke="#0F172A" stroke-width="3.4" />
+    <text x="202" y="436" text-anchor="middle" fill="#0F172A" class="pin-label">1N4148</text>
+    <text x="202" y="486" text-anchor="middle" fill="#1D4ED8" class="small-lbl">Black Band → COL</text>
+
+    <line x1="215" y1="454" x2="352" y2="454" stroke="#2563EB" stroke-width="3" />
+    <circle cx="242" cy="454" r="3.5" fill="#2563EB" />
+    <text x="302" y="445" text-anchor="middle" fill="#1D4ED8" class="small-lbl">COL</text>
+    <text x="302" y="472" text-anchor="middle" fill="#475569" class="small-lbl">(D2–D3)</text>
+  </g>
+
+  <!-- Power Rails (GND & VCC 5V) -->
+  <g>
+    <polyline points="604,170 622,170 622,104 960,104" fill="none" stroke="#1E293B" stroke-width="2.6" stroke-linejoin="round" />
+    <polyline points="604,214 636,214 636,124 992,124" fill="none" stroke="#DC2626" stroke-width="2.6" stroke-linejoin="round" />
+    <line x1="814" y1="104" x2="814" y2="152" stroke="#1E293B" stroke-width="2.4" />
+    <line x1="846" y1="124" x2="846" y2="152" stroke="#DC2626" stroke-width="2.4" />
+    <circle cx="814" cy="104" r="3.2" fill="#1E293B" />
+    <circle cx="846" cy="124" r="3.2" fill="#DC2626" />
+    <line x1="960" y1="104" x2="960" y2="152" stroke="#1E293B" stroke-width="2.4" />
+    <line x1="992" y1="124" x2="992" y2="152" stroke="#DC2626" stroke-width="2.4" />
+    <text x="665" y="98" text-anchor="middle" fill="#1E293B" class="pin-label">GND</text>
+    <text x="668" y="140" text-anchor="middle" fill="#DC2626" class="pin-label">VCC 5V</text>
+  </g>
+  <!-- Slider Wipers (Orange) -->
+  <g>
+    <polyline points="830,332 830,376 686,376 686,302 604,302" fill="none" stroke="#EA580C" stroke-width="2.6" stroke-linejoin="round" />
+    <rect x="708" y="367" width="32" height="17" rx="3" fill="#FFEDD5" stroke="#FDBA74" stroke-width="1" />
+    <text x="724" y="379" text-anchor="middle" fill="#C2410C" class="small-lbl">A0</text>
+    <polyline points="976,332 976,398 672,398 672,280 604,280" fill="none" stroke="#EA580C" stroke-width="2.6" stroke-linejoin="round" />
+    <rect x="708" y="389" width="32" height="17" rx="3" fill="#FFEDD5" stroke="#FDBA74" stroke-width="1" />
+    <text x="724" y="401" text-anchor="middle" fill="#C2410C" class="small-lbl">A1</text>
+  </g>
+  <!-- Slide Potentiometers -->
+  <g>
+    <rect x="798" y="152" width="64" height="180" rx="6" fill="#F1F5F9" stroke="#94A3B8" stroke-width="1.5" />
+    <circle cx="814" cy="152" r="4" fill="#1E293B" stroke="#FFFFFF" stroke-width="1.2" />
+    <text x="814" y="168" text-anchor="middle" fill="#334155" class="tiny-lbl">GND</text>
+    <circle cx="846" cy="152" r="4" fill="#DC2626" stroke="#FFFFFF" stroke-width="1.2" />
+    <text x="846" y="168" text-anchor="middle" fill="#DC2626" class="tiny-lbl">5V</text>
+    <rect x="826" y="180" width="8" height="118" rx="4" fill="#1E293B" />
+    <rect x="814" y="222" width="32" height="22" rx="3" fill="#475569" stroke="#0F172A" stroke-width="1.4" />
+    <line x1="819" y1="233" x2="841" y2="233" stroke="#F59E0B" stroke-width="2.4" />
+    <circle cx="830" cy="332" r="4.5" fill="#EA580C" stroke="#FFFFFF" stroke-width="1.3" />
+    <text x="830" y="318" text-anchor="middle" fill="#C2410C" class="tiny-lbl">WIPER</text>
+    <text x="830" y="468" text-anchor="middle" fill="#0F172A" class="key-lbl">SLIDER 1</text>
+    <text x="830" y="484" text-anchor="middle" fill="#EA580C" class="small-lbl">A0 · Master</text>
+    <rect x="944" y="152" width="64" height="180" rx="6" fill="#F1F5F9" stroke="#94A3B8" stroke-width="1.5" />
+    <circle cx="960" cy="152" r="4" fill="#1E293B" stroke="#FFFFFF" stroke-width="1.2" />
+    <text x="960" y="168" text-anchor="middle" fill="#334155" class="tiny-lbl">GND</text>
+    <circle cx="992" cy="152" r="4" fill="#DC2626" stroke="#FFFFFF" stroke-width="1.2" />
+    <text x="992" y="168" text-anchor="middle" fill="#DC2626" class="tiny-lbl">5V</text>
+    <rect x="972" y="180" width="8" height="118" rx="4" fill="#1E293B" />
+    <rect x="960" y="222" width="32" height="22" rx="3" fill="#475569" stroke="#0F172A" stroke-width="1.4" />
+    <line x1="965" y1="233" x2="987" y2="233" stroke="#F59E0B" stroke-width="2.4" />
+    <circle cx="976" cy="332" r="4.5" fill="#EA580C" stroke="#FFFFFF" stroke-width="1.3" />
+    <text x="976" y="318" text-anchor="middle" fill="#C2410C" class="tiny-lbl">WIPER</text>
+    <text x="976" y="468" text-anchor="middle" fill="#0F172A" class="key-lbl">SLIDER 2</text>
+    <text x="976" y="484" text-anchor="middle" fill="#EA580C" class="small-lbl">A1 · Voice</text>
+    <text x="903" y="428" text-anchor="middle" fill="#64748B" class="small-lbl">Note: Older 6×2 PCBs may use Rows D10/D9/D8</text>
+  </g>
+  <!-- Arduino Pro Micro PCB -->
+  <g>
+    <rect x="484" y="122" width="132" height="292" rx="8" fill="#1E3A5F" stroke="#0F172A" stroke-width="2" />
+    <rect x="526" y="108" width="48" height="26" rx="3" fill="#CBD5E1" stroke="#475569" stroke-width="1.6" />
+    <line x1="534" y1="115" x2="566" y2="115" stroke="#64748B" stroke-width="1.5" />
+    <text x="550" y="99" text-anchor="middle" fill="#334155" class="pin-label">USB</text>
+    <g transform="translate(550, 268) rotate(45)">
+      <rect x="-21" y="-21" width="42" height="42" rx="3" fill="#0F172A" stroke="#64748B" stroke-width="1.2" />
+      <circle cx="-12" cy="-12" r="2.2" fill="#94A3B8" />
+    </g>
+    <rect x="540" y="344" width="20" height="10" rx="2" fill="#94A3B8" stroke="#475569" stroke-width="1" />
+    <text x="550" y="436" text-anchor="middle" fill="#0F172A" class="sec-title">ARDUINO PRO MICRO</text>
+    <text x="550" y="452" text-anchor="middle" fill="#475569" class="small-lbl">ATmega32U4 · 5V / 16MHz</text>
+
+    <circle cx="496" cy="148" r="4.2" fill="#334155" stroke="#FACC15" stroke-width="1.6" />
+    <text x="505" y="152" text-anchor="start" fill="#94A3B8" class="board-pin" font-weight="500">TXO</text>
+    <circle cx="496" cy="170" r="4.2" fill="#334155" stroke="#FACC15" stroke-width="1.6" />
+    <text x="505" y="174" text-anchor="start" fill="#94A3B8" class="board-pin" font-weight="500">RXI</text>
+    <circle cx="496" cy="192" r="4.2" fill="#334155" stroke="#FACC15" stroke-width="1.6" />
+    <text x="505" y="196" text-anchor="start" fill="#94A3B8" class="board-pin" font-weight="500">GND</text>
+    <circle cx="496" cy="214" r="4.2" fill="#334155" stroke="#FACC15" stroke-width="1.6" />
+    <text x="505" y="218" text-anchor="start" fill="#94A3B8" class="board-pin" font-weight="500">GND</text>
+    <circle cx="496" cy="236" r="5.2" fill="#2563EB" stroke="#FACC15" stroke-width="1.6" />
+    <text x="505" y="240" text-anchor="start" fill="#FFFFFF" class="board-pin" font-weight="700">D2</text>
+    <circle cx="496" cy="258" r="5.2" fill="#2563EB" stroke="#FACC15" stroke-width="1.6" />
+    <text x="505" y="262" text-anchor="start" fill="#FFFFFF" class="board-pin" font-weight="700">D3</text>
+    <circle cx="496" cy="280" r="4.2" fill="#334155" stroke="#FACC15" stroke-width="1.6" />
+    <text x="505" y="284" text-anchor="start" fill="#94A3B8" class="board-pin" font-weight="500">D4</text>
+    <circle cx="496" cy="302" r="4.2" fill="#334155" stroke="#FACC15" stroke-width="1.6" />
+    <text x="505" y="306" text-anchor="start" fill="#94A3B8" class="board-pin" font-weight="500">D5</text>
+    <circle cx="496" cy="324" r="4.2" fill="#334155" stroke="#FACC15" stroke-width="1.6" />
+    <text x="505" y="328" text-anchor="start" fill="#94A3B8" class="board-pin" font-weight="500">D6</text>
+    <circle cx="496" cy="346" r="5.2" fill="#16A34A" stroke="#FACC15" stroke-width="1.6" />
+    <text x="505" y="350" text-anchor="start" fill="#FFFFFF" class="board-pin" font-weight="700">D7</text>
+    <circle cx="496" cy="368" r="5.2" fill="#16A34A" stroke="#FACC15" stroke-width="1.6" />
+    <text x="505" y="372" text-anchor="start" fill="#FFFFFF" class="board-pin" font-weight="700">D8</text>
+    <circle cx="496" cy="390" r="5.2" fill="#16A34A" stroke="#FACC15" stroke-width="1.6" />
+    <text x="505" y="394" text-anchor="start" fill="#FFFFFF" class="board-pin" font-weight="700">D9</text>
+    <circle cx="604" cy="148" r="4.2" fill="#334155" stroke="#FACC15" stroke-width="1.6" />
+    <text x="595" y="152" text-anchor="end" fill="#94A3B8" class="board-pin" font-weight="500">RAW</text>
+    <circle cx="604" cy="170" r="5.2" fill="#94A3B8" stroke="#FACC15" stroke-width="1.6" />
+    <text x="595" y="174" text-anchor="end" fill="#FFFFFF" class="board-pin" font-weight="700">GND</text>
+    <circle cx="604" cy="192" r="4.2" fill="#334155" stroke="#FACC15" stroke-width="1.6" />
+    <text x="595" y="196" text-anchor="end" fill="#94A3B8" class="board-pin" font-weight="500">RST</text>
+    <circle cx="604" cy="214" r="5.2" fill="#EF4444" stroke="#FACC15" stroke-width="1.6" />
+    <text x="595" y="218" text-anchor="end" fill="#FFFFFF" class="board-pin" font-weight="700">VCC</text>
+    <circle cx="604" cy="236" r="4.2" fill="#334155" stroke="#FACC15" stroke-width="1.6" />
+    <text x="595" y="240" text-anchor="end" fill="#94A3B8" class="board-pin" font-weight="500">A3</text>
+    <circle cx="604" cy="258" r="4.2" fill="#334155" stroke="#FACC15" stroke-width="1.6" />
+    <text x="595" y="262" text-anchor="end" fill="#94A3B8" class="board-pin" font-weight="500">A2</text>
+    <circle cx="604" cy="280" r="5.2" fill="#F97316" stroke="#FACC15" stroke-width="1.6" />
+    <text x="595" y="284" text-anchor="end" fill="#FFFFFF" class="board-pin" font-weight="700">A1</text>
+    <circle cx="604" cy="302" r="5.2" fill="#F97316" stroke="#FACC15" stroke-width="1.6" />
+    <text x="595" y="306" text-anchor="end" fill="#FFFFFF" class="board-pin" font-weight="700">A0</text>
+    <circle cx="604" cy="324" r="4.2" fill="#334155" stroke="#FACC15" stroke-width="1.6" />
+    <text x="595" y="328" text-anchor="end" fill="#94A3B8" class="board-pin" font-weight="500">D15</text>
+    <circle cx="604" cy="346" r="4.2" fill="#334155" stroke="#FACC15" stroke-width="1.6" />
+    <text x="595" y="350" text-anchor="end" fill="#94A3B8" class="board-pin" font-weight="500">D14</text>
+    <circle cx="604" cy="368" r="4.2" fill="#334155" stroke="#FACC15" stroke-width="1.6" />
+    <text x="595" y="372" text-anchor="end" fill="#94A3B8" class="board-pin" font-weight="500">D16</text>
+    <circle cx="604" cy="390" r="4.2" fill="#334155" stroke="#FACC15" stroke-width="1.6" />
+    <text x="595" y="394" text-anchor="end" fill="#94A3B8" class="board-pin" font-weight="500">D10</text>
+  </g>
+  <!-- Bottom Legend Bar -->
+  <rect x="20" y="512" width="1080" height="32" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2" />
+  <g transform="translate(36, 532)" class="small-lbl">
+    <rect x="0" y="-10" width="12" height="12" rx="2" fill="#DC2626" />
+    <text x="18" y="0" fill="#0F172A">VCC 5V</text>
+
+    <rect x="86" y="-10" width="12" height="12" rx="2" fill="#1E293B" />
+    <text x="104" y="0" fill="#0F172A">GND</text>
+
+    <rect x="154" y="-10" width="12" height="12" rx="2" fill="#EA580C" />
+    <text x="172" y="0" fill="#0F172A">Sliders: A0, A1</text>
+
+    <rect x="366" y="-10" width="12" height="12" rx="2" fill="#16A34A" />
+    <text x="384" y="0" fill="#0F172A">Rows: D9 (Top), D8 (Mid), D7 (Bot)</text>
+
+    <rect x="656" y="-10" width="12" height="12" rx="2" fill="#2563EB" />
+    <text x="674" y="0" fill="#0F172A">Cols: D2, D3</text>
+
+    <text x="854" y="0" fill="#475569">Diodes: 1N4148 (Band→Col)</text>
+  </g>
+</svg>

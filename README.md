@@ -60,12 +60,12 @@ Closing the CTRLdeck window hides it cleanly to your system tray so your physica
 
 Plug in any CTRLdeck model and the interface automatically adapts to match your board:
 
-| Model | Physical Faders | Macro Keys | 3D-Printable Enclosure |
-| :--- | :---: | :---: | :--- |
-| **CTRLdeck 2×6** | 2 | 6 | [`STLs/2x6/`](STLs/2x6/) |
-| **CTRLdeck 4×6** | 4 | 6 | [`STLs/4x6/`](STLs/4x6/) |
-| **CTRLdeck 4×12** | 4 | 12 | [`STLs/4x12/`](STLs/4x12/) |
-| **CTRLdeck 6×12** | 6 | 12 | — |
+| Model | Physical Faders | Macro Keys | 3D-Printable Enclosure | Wiring Diagram |
+| :--- | :---: | :---: | :--- | :--- |
+| **CTRLdeck 2×6** | 2 | 6 | [`STLs/2x6/`](STLs/2x6/) | [PNG](docs/wiring/ctrldeck-2x6-wiring.png) · [SVG](docs/wiring/ctrldeck-2x6-wiring.svg) |
+| **CTRLdeck 4×6** | 4 | 6 | [`STLs/4x6/`](STLs/4x6/) | [PNG](docs/wiring/ctrldeck-4x6-wiring.png) · [SVG](docs/wiring/ctrldeck-4x6-wiring.svg) |
+| **CTRLdeck 4×12** | 4 | 12 | [`STLs/4x12/`](STLs/4x12/) | [PNG](docs/wiring/ctrldeck-4x12-wiring.png) · [SVG](docs/wiring/ctrldeck-4x12-wiring.svg) |
+| **CTRLdeck 6×12** | 6 | 12 | — | — |
 
 ---
 
@@ -99,8 +99,8 @@ npm run tauri build
 - **Windows Installer:** `src-tauri\target\release\bundle\nsis\CTRLdeck_0.5.4_x64-setup.exe`
 - **Portable Executable:** `src-tauri\target\release\pulsedeck-app.exe`
 
-### Arduino Pro Micro Firmware
-Firmware source lives in [`firmware/pulsedeck_promicro/pulsedeck_promicro.ino`](firmware/pulsedeck_promicro/pulsedeck_promicro.ino). Flash using Arduino IDE 2.x with the **HID-Project** (NicoHood) and **Keypad** libraries installed.
+### Arduino Pro Micro Firmware & Wiring
+Firmware source lives in [`firmware/pulsedeck_promicro/pulsedeck_promicro.ino`](firmware/pulsedeck_promicro/pulsedeck_promicro.ino), and wiring schematics for `2×6`, `4×6`, and `4×12` live in [`docs/wiring/`](docs/wiring/). Flash using Arduino IDE 2.x with the **HID-Project** (NicoHood) and **Keypad** libraries installed.
 
 ### Running Core Unit Tests
 ```bash
