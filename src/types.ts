@@ -99,9 +99,22 @@ export interface HardwareConfig {
   high_priority_thread: boolean;
 }
 
-export type SkinTexture = "brushed" | "matte" | "scanlines" | "carbon";
+export type SkinTexture =
+  | "brushed"
+  | "matte"
+  | "scanlines"
+  | "carbon"
+  | "grid"
+  | "woodgrain"
+  | "noise";
 
 export type SkinCornerStyle = "classic" | "rack" | "rounded";
+
+export type SkinFaderCapStyle = "metallic" | "studio" | "neon" | "retro";
+
+export type SkinBevelStyle = "winamp" | "flat" | "heavy";
+
+export type SkinFontStyle = "mono" | "clean" | "retro";
 
 export interface SkinColors {
   bg_canvas: string;
@@ -127,6 +140,10 @@ export interface SkinDefinition {
   colors: SkinColors;
   texture: SkinTexture;
   corner_style: SkinCornerStyle;
+  fader_cap_style?: SkinFaderCapStyle;
+  bevel_style?: SkinBevelStyle;
+  font_style?: SkinFontStyle;
+  lcd_glow?: boolean;
   background_image?: string | null;
   background_opacity: number;
 }

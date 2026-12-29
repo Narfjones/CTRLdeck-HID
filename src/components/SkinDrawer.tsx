@@ -1,11 +1,14 @@
 import React, { useRef, useState } from "react";
 import {
   Check,
+  ChevronDown,
+  ChevronRight,
   Download,
   Image as ImageIcon,
   Palette,
   Pencil,
   Plus,
+  Shuffle,
   Trash2,
   Upload,
   X,
@@ -13,12 +16,18 @@ import {
 import {
   createDraftSkinFrom,
   exportSkinFile,
+  generateRandomSkinDraft,
   mixHex,
   parseImportedSkin,
+  relativeLuminance,
 } from "../skins";
 import type {
+  SkinBevelStyle,
+  SkinColors,
   SkinCornerStyle,
   SkinDefinition,
+  SkinFaderCapStyle,
+  SkinFontStyle,
   SkinTexture,
 } from "../types";
 
@@ -37,12 +46,34 @@ const TEXTURE_OPTIONS: Array<{ id: SkinTexture; label: string }> = [
   { id: "matte", label: "Matte" },
   { id: "scanlines", label: "CRT" },
   { id: "carbon", label: "Carbon" },
+  { id: "grid", label: "Grid" },
+  { id: "woodgrain", label: "Walnut" },
+  { id: "noise", label: "Bead" },
+];
+
+const CAP_OPTIONS: Array<{ id: SkinFaderCapStyle; label: string }> = [
+  { id: "metallic", label: "Metallic" },
+  { id: "studio", label: "Studio" },
+  { id: "neon", label: "Neon" },
+  { id: "retro", label: "Retro" },
+];
+
+const BEVEL_OPTIONS: Array<{ id: SkinBevelStyle; label: string }> = [
+  { id: "winamp", label: "Winamp" },
+  { id: "flat", label: "Flat" },
+  { id: "heavy", label: "Heavy" },
 ];
 
 const CORNER_OPTIONS: Array<{ id: SkinCornerStyle; label: string }> = [
   { id: "classic", label: "Classic" },
   { id: "rack", label: "Rack" },
   { id: "rounded", label: "Rounded" },
+];
+
+const FONT_OPTIONS: Array<{ id: SkinFontStyle; label: string }> = [
+  { id: "mono", label: "Mono" },
+  { id: "clean", label: "Clean" },
+  { id: "retro", label: "Retro" },
 ];
 
 export const SkinDrawer: React.FC<Props> = ({
@@ -55,6 +86,7 @@ export const SkinDrawer: React.FC<Props> = ({
   onClose,
 }) => {
   const [draft, setDraft] = useState<SkinDefinition | null>(null);
+  const [showAdvancedColors, setShowAdvancedColors] = useState(false);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{
     kind: "error" | "ok";
@@ -64,11 +96,11 @@ export const SkinDrawer: React.FC<Props> = ({
   const importInputRef = useRef<HTMLInputElement | null>(null);
   const imageInputRef = useRef<HTMLInputElement | null>(null);
 
-  const activeSkin =
-    skins.find((s) => s.id === activeSkinId) ?? skins[0];
+  const activeSkin = skins.find((s) => s.id === activeSkinId) ?? skins[0];
 
   const openEditor = (base: SkinDefinition) => {
     setFeedback(null);
+    setShowAdvancedColors(false);
     const nextDraft = createDraftSkinFrom(base);
     setDraft(nextDraft);
     onPreviewSkin(nextDraft);
@@ -81,6 +113,27 @@ export const SkinDrawer: React.FC<Props> = ({
       onPreviewSkin(next);
       return next;
     });
+  };
+
+  const handleRemixDraft = () => {
+    setFeedback(null);
+    updateDraft((prev) => generateRandomSkinDraft(prev));
+  };
+
+  const handleApplyStarter = (starterId: string) => {
+    const found = skins.find((s) => s.id === starterId);
+    if (!found || !draft) return;
+    updateDraft((prev) => ({
+      ...structuredClone(found),
+      id: prev.id,
+      name: prev.name,
+      author: prev.author,
+      builtin: false,
+      fader_cap_style: found.fader_cap_style ?? "metallic",
+      bevel_style: found.bevel_style ?? "winamp",
+      font_style: found.font_style ?? "mono",
+      lcd_glow: Boolean(found.lcd_glow),
+    }));
   };
 
   const handleCancelEdit = () => {
@@ -98,7 +151,10 @@ export const SkinDrawer: React.FC<Props> = ({
   const handleSaveDraft = async () => {
     if (!draft) return;
     if (!draft.name.trim()) {
-      setFeedback({ kind: "error", text: "Please enter a name for your skin." });
+      setFeedback({
+        kind: "error",
+        text: "Please enter a name for your skin.",
+      });
       return;
     }
     setSaving(true);
@@ -169,10 +225,7 @@ export const SkinDrawer: React.FC<Props> = ({
     reader.readAsDataURL(file);
   };
 
-  const handleDelete = async (
-    e: React.MouseEvent,
-    skin: SkinDefinition
-  ) => {
+  const handleDelete = async (e: React.MouseEvent, skin: SkinDefinition) => {
     e.stopPropagation();
     setFeedback(null);
     try {
@@ -186,7 +239,7 @@ export const SkinDrawer: React.FC<Props> = ({
     }
   };
 
-  const handleColorPick = (
+  const handlePrimaryColorPick = (
     field:
       | "bg_frame"
       | "bg_surface"
@@ -201,14 +254,22 @@ export const SkinDrawer: React.FC<Props> = ({
     updateDraft((prev) => {
       const colors = { ...prev.colors, [field]: hex };
       if (field === "bg_frame") {
-        colors.bg_canvas = mixHex(hex, "#000000", 0.65);
-        colors.bg_recessed = mixHex(hex, "#000000", 0.55);
+        const isLight = relativeLuminance(hex) > 0.52;
+        colors.bg_canvas = mixHex(hex, "#000000", isLight ? 0.91 : 0.65);
+        colors.bg_recessed = mixHex(hex, "#000000", isLight ? 0.92 : 0.55);
       } else if (field === "text_primary") {
         colors.text_secondary = mixHex(hex, colors.bg_frame, 0.68);
         colors.text_muted = mixHex(hex, colors.bg_frame, 0.44);
       }
       return { ...prev, colors };
     });
+  };
+
+  const handleDirectColorPick = (field: keyof SkinColors, hex: string) => {
+    updateDraft((prev) => ({
+      ...prev,
+      colors: { ...prev.colors, [field]: hex },
+    }));
   };
 
   const customSkins = skins.filter((s) => !s.builtin);
@@ -218,9 +279,20 @@ export const SkinDrawer: React.FC<Props> = ({
     <aside className="inspector-pane">
       <div className="inspector-header">
         <h2 className="inspector-title">
-          {draft ? "SKIN CREATOR" : "WINAMP SKINS"}
+          {draft ? "SKIN STUDIO" : "WINAMP SKINS"}
         </h2>
         <div className="inspector-header-actions">
+          {draft && (
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={handleRemixDraft}
+              title="Generate random palette & hardware finish"
+            >
+              <Shuffle size={11} />
+              Remix
+            </button>
+          )}
           <button
             type="button"
             className="drawer-close-btn"
@@ -273,7 +345,7 @@ export const SkinDrawer: React.FC<Props> = ({
                 onClick={() => openEditor(activeSkin)}
               >
                 <Plus size={13} />
-                Create Skin
+                Design Skin
               </button>
               <button
                 type="button"
@@ -288,7 +360,7 @@ export const SkinDrawer: React.FC<Props> = ({
             {customSkins.length > 0 && (
               <div className="panel-section">
                 <div className="section-label">
-                  <span>Custom Skins</span>
+                  <span>Your Skins</span>
                   <span>{customSkins.length}</span>
                 </div>
                 <div className="skin-list">
@@ -315,7 +387,7 @@ export const SkinDrawer: React.FC<Props> = ({
 
             <div className="panel-section">
               <div className="section-label">
-                <span>Built-in Skins</span>
+                <span>Built-in Library</span>
                 <span>{builtinSkins.length}</span>
               </div>
               <div className="skin-list">
@@ -345,85 +417,155 @@ export const SkinDrawer: React.FC<Props> = ({
                 <span>Skin Details</span>
                 <span className="skin-live-tag">LIVE PREVIEW</span>
               </div>
-              <div className="field-col">
-                <label className="field-caption">Skin Name</label>
-                <input
-                  className="input"
-                  value={draft.name}
-                  maxLength={40}
-                  onChange={(e) =>
-                    updateDraft((p) => ({ ...p, name: e.target.value }))
-                  }
-                  placeholder="Midnight Deck"
-                />
+              <div className="field-row">
+                <div className="field-col">
+                  <label className="field-caption">Skin Name</label>
+                  <input
+                    className="input"
+                    value={draft.name}
+                    maxLength={40}
+                    onChange={(e) =>
+                      updateDraft((p) => ({ ...p, name: e.target.value }))
+                    }
+                    placeholder="My Custom Deck"
+                  />
+                </div>
               </div>
-              <div className="field-col">
-                <label className="field-caption">Author</label>
-                <input
-                  className="input"
-                  value={draft.author}
-                  maxLength={32}
-                  onChange={(e) =>
-                    updateDraft((p) => ({ ...p, author: e.target.value }))
-                  }
-                  placeholder="Your name"
-                />
+              <div className="field-row">
+                <div className="field-col">
+                  <label className="field-caption">Author</label>
+                  <input
+                    className="input"
+                    value={draft.author}
+                    maxLength={32}
+                    onChange={(e) =>
+                      updateDraft((p) => ({ ...p, author: e.target.value }))
+                    }
+                    placeholder="Your name"
+                  />
+                </div>
+                <div className="field-col">
+                  <label className="field-caption">Load Base Style</label>
+                  <select
+                    className="select"
+                    value=""
+                    onChange={(e) => {
+                      if (e.target.value) handleApplyStarter(e.target.value);
+                    }}
+                  >
+                    <option value="">Copy from...</option>
+                    {skins.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
             </div>
 
             <div className="panel-section">
               <div className="section-label">
-                <span>Palette</span>
+                <span>Color Palette</span>
               </div>
               <div className="skin-color-grid">
                 <ColorPickerCell
                   label="Chassis"
                   value={draft.colors.bg_frame}
-                  onChange={(hex) => handleColorPick("bg_frame", hex)}
+                  onChange={(hex) => handlePrimaryColorPick("bg_frame", hex)}
                 />
                 <ColorPickerCell
                   label="Surface"
                   value={draft.colors.bg_surface}
-                  onChange={(hex) => handleColorPick("bg_surface", hex)}
+                  onChange={(hex) => handlePrimaryColorPick("bg_surface", hex)}
                 />
                 <ColorPickerCell
                   label="Keys & Trim"
                   value={draft.colors.bg_elevated}
-                  onChange={(hex) => handleColorPick("bg_elevated", hex)}
+                  onChange={(hex) => handlePrimaryColorPick("bg_elevated", hex)}
                 />
                 <ColorPickerCell
                   label="LCD Screen"
                   value={draft.colors.bg_lcd}
-                  onChange={(hex) => handleColorPick("bg_lcd", hex)}
+                  onChange={(hex) => handlePrimaryColorPick("bg_lcd", hex)}
                 />
                 <ColorPickerCell
                   label="Accent / VU"
                   value={draft.colors.accent}
-                  onChange={(hex) => handleColorPick("accent", hex)}
+                  onChange={(hex) => handlePrimaryColorPick("accent", hex)}
                 />
                 <ColorPickerCell
                   label="Ticker LCD"
                   value={draft.colors.brand_lcd}
-                  onChange={(hex) => handleColorPick("brand_lcd", hex)}
+                  onChange={(hex) => handlePrimaryColorPick("brand_lcd", hex)}
                 />
                 <ColorPickerCell
                   label="Text"
                   value={draft.colors.text_primary}
-                  onChange={(hex) => handleColorPick("text_primary", hex)}
+                  onChange={(hex) =>
+                    handlePrimaryColorPick("text_primary", hex)
+                  }
                 />
                 <ColorPickerCell
                   label="Alert / Mute"
                   value={draft.colors.danger}
-                  onChange={(hex) => handleColorPick("danger", hex)}
+                  onChange={(hex) => handlePrimaryColorPick("danger", hex)}
                 />
               </div>
+
+              <button
+                type="button"
+                className="btn-ghost skin-advanced-toggle"
+                onClick={() => setShowAdvancedColors((v) => !v)}
+              >
+                {showAdvancedColors ? (
+                  <ChevronDown size={12} />
+                ) : (
+                  <ChevronRight size={12} />
+                )}
+                <span>Fine-tune recessed, LED & muted tones</span>
+              </button>
+
+              {showAdvancedColors && (
+                <div className="skin-color-grid">
+                  <ColorPickerCell
+                    label="Backdrop"
+                    value={draft.colors.bg_canvas}
+                    onChange={(hex) => handleDirectColorPick("bg_canvas", hex)}
+                  />
+                  <ColorPickerCell
+                    label="Recessed Bay"
+                    value={draft.colors.bg_recessed}
+                    onChange={(hex) =>
+                      handleDirectColorPick("bg_recessed", hex)
+                    }
+                  />
+                  <ColorPickerCell
+                    label="LED Active"
+                    value={draft.colors.led_green}
+                    onChange={(hex) => handleDirectColorPick("led_green", hex)}
+                  />
+                  <ColorPickerCell
+                    label="Subtext"
+                    value={draft.colors.text_secondary}
+                    onChange={(hex) =>
+                      handleDirectColorPick("text_secondary", hex)
+                    }
+                  />
+                  <ColorPickerCell
+                    label="Muted Text"
+                    value={draft.colors.text_muted}
+                    onChange={(hex) => handleDirectColorPick("text_muted", hex)}
+                  />
+                </div>
+              )}
             </div>
 
             <div className="panel-section">
               <div className="section-label">
-                <span>Chassis Finish</span>
+                <span>Surface Finish</span>
               </div>
-              <div className="skin-seg-row">
+              <div className="skin-pill-grid">
                 {TEXTURE_OPTIONS.map((opt) => (
                   <button
                     key={opt.id}
@@ -433,6 +575,48 @@ export const SkinDrawer: React.FC<Props> = ({
                     }`}
                     onClick={() =>
                       updateDraft((p) => ({ ...p, texture: opt.id }))
+                    }
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="section-label" style={{ marginTop: 6 }}>
+                <span>Fader Cap Hardware</span>
+              </div>
+              <div className="skin-seg-row">
+                {CAP_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    className={`skin-seg-btn ${
+                      (draft.fader_cap_style ?? "metallic") === opt.id
+                        ? "active"
+                        : ""
+                    }`}
+                    onClick={() =>
+                      updateDraft((p) => ({ ...p, fader_cap_style: opt.id }))
+                    }
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="section-label" style={{ marginTop: 6 }}>
+                <span>Bevel Depth</span>
+              </div>
+              <div className="skin-seg-row">
+                {BEVEL_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    className={`skin-seg-btn ${
+                      (draft.bevel_style ?? "winamp") === opt.id ? "active" : ""
+                    }`}
+                    onClick={() =>
+                      updateDraft((p) => ({ ...p, bevel_style: opt.id }))
                     }
                   >
                     {opt.label}
@@ -459,11 +643,49 @@ export const SkinDrawer: React.FC<Props> = ({
                   </button>
                 ))}
               </div>
+
+              <div className="section-label" style={{ marginTop: 6 }}>
+                <span>Typography</span>
+              </div>
+              <div className="skin-seg-row">
+                {FONT_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    className={`skin-seg-btn ${
+                      (draft.font_style ?? "mono") === opt.id ? "active" : ""
+                    }`}
+                    onClick={() =>
+                      updateDraft((p) => ({ ...p, font_style: opt.id }))
+                    }
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="toggle-row" style={{ marginTop: 6 }}>
+                <div>
+                  <div className="toggle-title">LCD Phosphor Glow</div>
+                  <div className="toggle-desc">
+                    Soft retro glow on LCD readouts &amp; ticker
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={Boolean(draft.lcd_glow)}
+                  className={`toggle ${draft.lcd_glow ? "on" : ""}`}
+                  onClick={() =>
+                    updateDraft((p) => ({ ...p, lcd_glow: !p.lcd_glow }))
+                  }
+                />
+              </div>
             </div>
 
             <div className="panel-section">
               <div className="section-label">
-                <span>Faceplate Image</span>
+                <span>Faceplate Artwork</span>
                 <span className="mono">Optional</span>
               </div>
               <div className="field-row">
@@ -557,6 +779,7 @@ const SkinCard: React.FC<SkinCardProps> = ({
   onExport,
   onDelete,
 }) => {
+  const cap = skin.fader_cap_style ?? "metallic";
   return (
     <div
       role="button"
@@ -584,7 +807,8 @@ const SkinCard: React.FC<SkinCardProps> = ({
           <span>{skin.name}</span>
         </div>
         <div className="skin-card-sub">
-          {skin.author || "Custom"} · {skin.texture}
+          {skin.texture} · {cap}
+          {skin.lcd_glow ? " · glow" : ""}
           {skin.background_image ? " · img" : ""}
         </div>
       </div>

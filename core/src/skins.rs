@@ -2,6 +2,8 @@
 //!
 //! Ships curated built-in skins and persists user-created / imported `.ctrldeck-skin.json`
 //! files in `<config_dir>/skins/` so skins can be created, loaded, exported, and shared.
+//! Every built-in skin is defined with the exact same user-editable schema so users can
+//! clone, inspect, remix, or design their own from scratch.
 
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -19,6 +21,9 @@ pub enum SkinTexture {
     Matte,
     Scanlines,
     Carbon,
+    Grid,
+    Woodgrain,
+    Noise,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -28,6 +33,34 @@ pub enum SkinCornerStyle {
     #[default]
     Rack,
     Rounded,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SkinFaderCapStyle {
+    #[default]
+    Metallic,
+    Studio,
+    Neon,
+    Retro,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SkinBevelStyle {
+    #[default]
+    Winamp,
+    Flat,
+    Heavy,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SkinFontStyle {
+    #[default]
+    Mono,
+    Clean,
+    Retro,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -60,6 +93,14 @@ pub struct SkinDefinition {
     pub texture: SkinTexture,
     #[serde(default)]
     pub corner_style: SkinCornerStyle,
+    #[serde(default)]
+    pub fader_cap_style: SkinFaderCapStyle,
+    #[serde(default)]
+    pub bevel_style: SkinBevelStyle,
+    #[serde(default)]
+    pub font_style: SkinFontStyle,
+    #[serde(default)]
+    pub lcd_glow: bool,
     /// Optional base64 data URL (PNG/JPEG/WebP) used as a custom chassis texture overlay.
     #[serde(default)]
     pub background_image: Option<String>,
@@ -92,6 +133,10 @@ pub fn builtin_skins() -> Vec<SkinDefinition> {
             },
             texture: SkinTexture::Brushed,
             corner_style: SkinCornerStyle::Rack,
+            fader_cap_style: SkinFaderCapStyle::Metallic,
+            bevel_style: SkinBevelStyle::Winamp,
+            font_style: SkinFontStyle::Mono,
+            lcd_glow: false,
             background_image: None,
             background_opacity: 0.22,
         },
@@ -117,6 +162,242 @@ pub fn builtin_skins() -> Vec<SkinDefinition> {
             },
             texture: SkinTexture::Brushed,
             corner_style: SkinCornerStyle::Classic,
+            fader_cap_style: SkinFaderCapStyle::Retro,
+            bevel_style: SkinBevelStyle::Winamp,
+            font_style: SkinFontStyle::Retro,
+            lcd_glow: true,
+            background_image: None,
+            background_opacity: 0.22,
+        },
+        SkinDefinition {
+            id: "cyber-deck-2099".into(),
+            name: "Cyber Deck 2099".into(),
+            author: "CTRLdeck".into(),
+            builtin: true,
+            colors: SkinColors {
+                bg_canvas: "#070812".into(),
+                bg_frame: "#0f1124".into(),
+                bg_surface: "#151833".into(),
+                bg_elevated: "#20254a".into(),
+                bg_recessed: "#090b18".into(),
+                bg_lcd: "#04050d".into(),
+                text_primary: "#e8f6ff".into(),
+                text_secondary: "#8fa8d6".into(),
+                text_muted: "#5b6f9e".into(),
+                brand_lcd: "#00f0ff".into(),
+                accent: "#ff2a85".into(),
+                led_green: "#00f0ff".into(),
+                danger: "#ff3b5c".into(),
+            },
+            texture: SkinTexture::Grid,
+            corner_style: SkinCornerStyle::Classic,
+            fader_cap_style: SkinFaderCapStyle::Neon,
+            bevel_style: SkinBevelStyle::Flat,
+            font_style: SkinFontStyle::Retro,
+            lcd_glow: true,
+            background_image: None,
+            background_opacity: 0.22,
+        },
+        SkinDefinition {
+            id: "teenage-field".into(),
+            name: "Field Lab Light".into(),
+            author: "CTRLdeck".into(),
+            builtin: true,
+            colors: SkinColors {
+                bg_canvas: "#d7dae0".into(),
+                bg_frame: "#e6e8ed".into(),
+                bg_surface: "#f2f3f6".into(),
+                bg_elevated: "#ffffff".into(),
+                bg_recessed: "#d9dce3".into(),
+                bg_lcd: "#14161a".into(),
+                text_primary: "#181b20".into(),
+                text_secondary: "#4e5563".into(),
+                text_muted: "#767e8c".into(),
+                brand_lcd: "#10b981".into(),
+                accent: "#ff5a1f".into(),
+                led_green: "#10b981".into(),
+                danger: "#dc2626".into(),
+            },
+            texture: SkinTexture::Noise,
+            corner_style: SkinCornerStyle::Rounded,
+            fader_cap_style: SkinFaderCapStyle::Studio,
+            bevel_style: SkinBevelStyle::Flat,
+            font_style: SkinFontStyle::Clean,
+            lcd_glow: false,
+            background_image: None,
+            background_opacity: 0.22,
+        },
+        SkinDefinition {
+            id: "vintage-walnut-78".into(),
+            name: "1978 Walnut Hi-Fi".into(),
+            author: "CTRLdeck".into(),
+            builtin: true,
+            colors: SkinColors {
+                bg_canvas: "#140d09".into(),
+                bg_frame: "#261912".into(),
+                bg_surface: "#332218".into(),
+                bg_elevated: "#463124".into(),
+                bg_recessed: "#1b120d".into(),
+                bg_lcd: "#0c0e10".into(),
+                text_primary: "#f5ead6".into(),
+                text_secondary: "#c7b194".into(),
+                text_muted: "#8f7960".into(),
+                brand_lcd: "#38d9c0".into(),
+                accent: "#f4b942".into(),
+                led_green: "#38d9c0".into(),
+                danger: "#e05a47".into(),
+            },
+            texture: SkinTexture::Woodgrain,
+            corner_style: SkinCornerStyle::Rack,
+            fader_cap_style: SkinFaderCapStyle::Retro,
+            bevel_style: SkinBevelStyle::Heavy,
+            font_style: SkinFontStyle::Mono,
+            lcd_glow: true,
+            background_image: None,
+            background_opacity: 0.22,
+        },
+        SkinDefinition {
+            id: "dmg-pocket-89".into(),
+            name: "DMG Pocket '89".into(),
+            author: "CTRLdeck".into(),
+            builtin: true,
+            colors: SkinColors {
+                bg_canvas: "#c2c1b8".into(),
+                bg_frame: "#d4d3cb".into(),
+                bg_surface: "#dfded7".into(),
+                bg_elevated: "#ecebe4".into(),
+                bg_recessed: "#bebdb4".into(),
+                bg_lcd: "#1e2e16".into(),
+                text_primary: "#1e1f26".into(),
+                text_secondary: "#4b4e5a".into(),
+                text_muted: "#70737f".into(),
+                brand_lcd: "#9bbc0f".into(),
+                accent: "#8f1d4e".into(),
+                led_green: "#8bac0f".into(),
+                danger: "#b82046".into(),
+            },
+            texture: SkinTexture::Matte,
+            corner_style: SkinCornerStyle::Classic,
+            fader_cap_style: SkinFaderCapStyle::Retro,
+            bevel_style: SkinBevelStyle::Winamp,
+            font_style: SkinFontStyle::Retro,
+            lcd_glow: false,
+            background_image: None,
+            background_opacity: 0.22,
+        },
+        SkinDefinition {
+            id: "vapor-cassette".into(),
+            name: "Vapor Cassette".into(),
+            author: "CTRLdeck".into(),
+            builtin: true,
+            colors: SkinColors {
+                bg_canvas: "#110a1c".into(),
+                bg_frame: "#1b112c".into(),
+                bg_surface: "#24173a".into(),
+                bg_elevated: "#322050".into(),
+                bg_recessed: "#130b20".into(),
+                bg_lcd: "#090410".into(),
+                text_primary: "#f9ecff".into(),
+                text_secondary: "#c4a7dc".into(),
+                text_muted: "#876ba3".into(),
+                brand_lcd: "#2ef2e0".into(),
+                accent: "#ff5fa2".into(),
+                led_green: "#2ef2e0".into(),
+                danger: "#ff477e".into(),
+            },
+            texture: SkinTexture::Scanlines,
+            corner_style: SkinCornerStyle::Rounded,
+            fader_cap_style: SkinFaderCapStyle::Neon,
+            bevel_style: SkinBevelStyle::Winamp,
+            font_style: SkinFontStyle::Mono,
+            lcd_glow: true,
+            background_image: None,
+            background_opacity: 0.22,
+        },
+        SkinDefinition {
+            id: "nordic-studio".into(),
+            name: "Nordic Studio".into(),
+            author: "CTRLdeck".into(),
+            builtin: true,
+            colors: SkinColors {
+                bg_canvas: "#1c2029".into(),
+                bg_frame: "#242933".into(),
+                bg_surface: "#2e3440".into(),
+                bg_elevated: "#3b4252".into(),
+                bg_recessed: "#1f242e".into(),
+                bg_lcd: "#141820".into(),
+                text_primary: "#eceff4".into(),
+                text_secondary: "#b8c4d9".into(),
+                text_muted: "#7e8ba3".into(),
+                brand_lcd: "#a3be8c".into(),
+                accent: "#88c0d0".into(),
+                led_green: "#a3be8c".into(),
+                danger: "#bf616a".into(),
+            },
+            texture: SkinTexture::Matte,
+            corner_style: SkinCornerStyle::Rounded,
+            fader_cap_style: SkinFaderCapStyle::Studio,
+            bevel_style: SkinBevelStyle::Flat,
+            font_style: SkinFontStyle::Clean,
+            lcd_glow: false,
+            background_image: None,
+            background_opacity: 0.22,
+        },
+        SkinDefinition {
+            id: "tactical-olive".into(),
+            name: "Field Radio OD".into(),
+            author: "CTRLdeck".into(),
+            builtin: true,
+            colors: SkinColors {
+                bg_canvas: "#111510".into(),
+                bg_frame: "#1d231a".into(),
+                bg_surface: "#252d21".into(),
+                bg_elevated: "#313b2c".into(),
+                bg_recessed: "#141912".into(),
+                bg_lcd: "#0a0d09".into(),
+                text_primary: "#e5e2ce".into(),
+                text_secondary: "#aba892".into(),
+                text_muted: "#747360".into(),
+                brand_lcd: "#a3d95b".into(),
+                accent: "#e5b82e".into(),
+                led_green: "#8cc63f".into(),
+                danger: "#d9534f".into(),
+            },
+            texture: SkinTexture::Noise,
+            corner_style: SkinCornerStyle::Classic,
+            fader_cap_style: SkinFaderCapStyle::Retro,
+            bevel_style: SkinBevelStyle::Heavy,
+            font_style: SkinFontStyle::Retro,
+            lcd_glow: false,
+            background_image: None,
+            background_opacity: 0.22,
+        },
+        SkinDefinition {
+            id: "blueprint-cad".into(),
+            name: "Blueprint CAD".into(),
+            author: "CTRLdeck".into(),
+            builtin: true,
+            colors: SkinColors {
+                bg_canvas: "#071221".into(),
+                bg_frame: "#0c1d35".into(),
+                bg_surface: "#112747".into(),
+                bg_elevated: "#183661".into(),
+                bg_recessed: "#081629".into(),
+                bg_lcd: "#050d18".into(),
+                text_primary: "#e8f4ff".into(),
+                text_secondary: "#9bc1e6".into(),
+                text_muted: "#5f89b5".into(),
+                brand_lcd: "#64d2ff".into(),
+                accent: "#64d2ff".into(),
+                led_green: "#4de8b0".into(),
+                danger: "#ff6b6b".into(),
+            },
+            texture: SkinTexture::Grid,
+            corner_style: SkinCornerStyle::Classic,
+            fader_cap_style: SkinFaderCapStyle::Neon,
+            bevel_style: SkinBevelStyle::Flat,
+            font_style: SkinFontStyle::Mono,
+            lcd_glow: true,
             background_image: None,
             background_opacity: 0.22,
         },
@@ -142,6 +423,10 @@ pub fn builtin_skins() -> Vec<SkinDefinition> {
             },
             texture: SkinTexture::Carbon,
             corner_style: SkinCornerStyle::Rack,
+            fader_cap_style: SkinFaderCapStyle::Metallic,
+            bevel_style: SkinBevelStyle::Winamp,
+            font_style: SkinFontStyle::Mono,
+            lcd_glow: true,
             background_image: None,
             background_opacity: 0.22,
         },
@@ -167,6 +452,10 @@ pub fn builtin_skins() -> Vec<SkinDefinition> {
             },
             texture: SkinTexture::Matte,
             corner_style: SkinCornerStyle::Rack,
+            fader_cap_style: SkinFaderCapStyle::Studio,
+            bevel_style: SkinBevelStyle::Winamp,
+            font_style: SkinFontStyle::Clean,
+            lcd_glow: false,
             background_image: None,
             background_opacity: 0.22,
         },
@@ -192,6 +481,10 @@ pub fn builtin_skins() -> Vec<SkinDefinition> {
             },
             texture: SkinTexture::Scanlines,
             corner_style: SkinCornerStyle::Classic,
+            fader_cap_style: SkinFaderCapStyle::Retro,
+            bevel_style: SkinBevelStyle::Heavy,
+            font_style: SkinFontStyle::Retro,
+            lcd_glow: true,
             background_image: None,
             background_opacity: 0.22,
         },
@@ -217,6 +510,10 @@ pub fn builtin_skins() -> Vec<SkinDefinition> {
             },
             texture: SkinTexture::Brushed,
             corner_style: SkinCornerStyle::Rounded,
+            fader_cap_style: SkinFaderCapStyle::Metallic,
+            bevel_style: SkinBevelStyle::Winamp,
+            font_style: SkinFontStyle::Clean,
+            lcd_glow: false,
             background_image: None,
             background_opacity: 0.22,
         },
@@ -352,13 +649,23 @@ mod tests {
         custom.name = "My Cool Skin".into();
         custom.author = "Tester".into();
         custom.colors.accent = "#00ffcc".into();
+        custom.texture = SkinTexture::Grid;
+        custom.fader_cap_style = SkinFaderCapStyle::Neon;
+        custom.bevel_style = SkinBevelStyle::Flat;
+        custom.font_style = SkinFontStyle::Retro;
+        custom.lcd_glow = true;
 
         let saved = save_custom_skin(&dir, custom).expect("save custom skin");
         assert_eq!(saved.id, "my-cool-skin");
         assert!(!saved.builtin);
 
         let all = load_all_skins(&dir);
-        assert!(all.iter().any(|s| s.id == "my-cool-skin" && s.colors.accent == "#00ffcc"));
+        assert!(all.len() >= 14);
+        assert!(all.iter().any(|s| s.id == "my-cool-skin"
+            && s.colors.accent == "#00ffcc"
+            && s.texture == SkinTexture::Grid
+            && s.fader_cap_style == SkinFaderCapStyle::Neon
+            && s.lcd_glow));
 
         assert!(delete_custom_skin(&dir, "winamp-classic").is_err());
         delete_custom_skin(&dir, "my-cool-skin").expect("delete custom skin");
@@ -366,5 +673,34 @@ mod tests {
         assert!(!after.iter().any(|s| s.id == "my-cool-skin"));
 
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn deserializes_legacy_skin_without_hardware_fields() {
+        let legacy = r##"{
+            "id": "legacy-test",
+            "name": "Legacy Test",
+            "colors": {
+                "bg_canvas": "#0d0f14",
+                "bg_frame": "#161921",
+                "bg_surface": "#1b1f29",
+                "bg_elevated": "#232836",
+                "bg_recessed": "#0b0d12",
+                "bg_lcd": "#07090c",
+                "text_primary": "#eceff4",
+                "text_secondary": "#98a2b3",
+                "text_muted": "#667085",
+                "brand_lcd": "#39d353",
+                "accent": "#f5a623",
+                "led_green": "#39d353",
+                "danger": "#e5534b"
+            }
+        }"##;
+        let parsed: SkinDefinition = serde_json::from_str(legacy).expect("parse legacy skin");
+        assert_eq!(parsed.texture, SkinTexture::Brushed);
+        assert_eq!(parsed.fader_cap_style, SkinFaderCapStyle::Metallic);
+        assert_eq!(parsed.bevel_style, SkinBevelStyle::Winamp);
+        assert_eq!(parsed.font_style, SkinFontStyle::Mono);
+        assert!(!parsed.lcd_glow);
     }
 }

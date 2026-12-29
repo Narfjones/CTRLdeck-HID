@@ -15,4 +15,7 @@ pub use config::{
 pub use engine::{DeviceStatus, PulseDeckEngine, RuntimeSnapshot, SliderRuntimeState};
 pub use media::{DiscordStatus, MediaTransportAction, NowPlayingInfo};
 pub use protocol::{DeviceModel, HidInputReport, HidOutputReport};
-pub use skins::{SkinColors, SkinCornerStyle, SkinDefinition, SkinTexture};
+pub use skins::{
+    SkinBevelStyle, SkinColors, SkinCornerStyle, SkinDefinition, SkinFaderCapStyle, SkinFontStyle,
+    SkinTexture,
+};

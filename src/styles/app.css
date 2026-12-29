@@ -1946,13 +1946,23 @@ input[type="range"] {
   background: var(--bg-lcd);
   padding: 3px;
   border-radius: var(--radius-ctrl);
-  border: 1px solid rgba(255, 255, 255, 0.07);
+  border: 1px solid var(--border-subtle);
+}
+
+.skin-pill-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  background: var(--bg-lcd);
+  padding: 3px;
+  border-radius: var(--radius-ctrl);
+  border: 1px solid var(--border-subtle);
 }
 
 .skin-seg-btn {
   border: 1px solid transparent;
   background: transparent;
-  color: var(--text-secondary);
+  color: var(--lcd-muted, var(--text-secondary));
   font-family: var(--font-mono);
   font-size: 10px;
   font-weight: 600;
@@ -1963,7 +1973,7 @@ input[type="range"] {
 }
 
 .skin-seg-btn:hover {
-  color: var(--text-primary);
+  color: var(--lcd-text, var(--text-primary));
 }
 
 .skin-seg-btn.active {
@@ -1972,9 +1982,326 @@ input[type="range"] {
   border-color: var(--accent-border);
 }
 
+.skin-advanced-toggle {
+  justify-content: flex-start;
+  padding: 4px 2px;
+  font-size: 11px;
+}
+
 .skin-editor-footer {
   display: grid;
   grid-template-columns: 1fr 1.35fr;
   gap: 8px;
   padding-top: 4px;
 }
+
+/* ===================== EXTRA SKIN SURFACE TEXTURES ===================== */
+[data-texture="grid"] .winamp-window {
+  background:
+    linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.045) 1px,
+      transparent 1px
+    ) 0 0 / 24px 24px,
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.045) 1px,
+      transparent 1px
+    ) 0 0 / 24px 24px,
+    linear-gradient(180deg, var(--bg-window-top) 0%, var(--bg-window-bottom) 100%);
+}
+
+[data-texture="woodgrain"] .winamp-window {
+  background:
+    repeating-linear-gradient(
+      92deg,
+      rgba(0, 0, 0, 0.14) 0px,
+      rgba(0, 0, 0, 0.14) 2px,
+      rgba(255, 200, 140, 0.03) 2px,
+      rgba(255, 200, 140, 0.03) 7px,
+      transparent 7px,
+      transparent 15px
+    ),
+    repeating-linear-gradient(
+      88deg,
+      rgba(0, 0, 0, 0.08) 0px,
+      rgba(0, 0, 0, 0.08) 4px,
+      transparent 4px,
+      transparent 19px
+    ),
+    linear-gradient(180deg, var(--bg-window-top) 0%, var(--bg-window-bottom) 100%);
+}
+
+[data-texture="noise"] .winamp-window {
+  background:
+    radial-gradient(rgba(255, 255, 255, 0.04) 0.75px, transparent 0.75px) 0 0 / 4px 4px,
+    radial-gradient(rgba(0, 0, 0, 0.07) 0.75px, transparent 0.75px) 2px 2px / 4px 4px,
+    linear-gradient(180deg, var(--bg-window-top) 0%, var(--bg-window-bottom) 100%);
+}
+
+/* ===================== FADER CAP HARDWARE STYLES ===================== */
+[data-fader-cap="studio"] .fader-cap {
+  width: 32px;
+  height: 20px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #252830 0%, #14161b 50%, #20232b 100%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-bottom-color: rgba(0, 0, 0, 0.9);
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+[data-fader-cap="studio"] .fader-cap-groove {
+  display: none;
+}
+
+[data-fader-cap="studio"] .fader-cap-slit {
+  width: 24px;
+  height: 3px;
+  border-radius: 1px;
+}
+
+[data-fader-cap="neon"] .fader-cap {
+  width: 28px;
+  height: 16px;
+  border-radius: 2px;
+  background: var(--bg-lcd);
+  border: 1.5px solid var(--accent);
+  box-shadow: 0 0 10px var(--accent-dim), 0 2px 6px rgba(0, 0, 0, 0.7);
+}
+
+[data-fader-cap="neon"] .fader-cap-groove {
+  display: none;
+}
+
+[data-fader-cap="neon"] .fader-cap-slit {
+  width: 18px;
+  height: 3px;
+  box-shadow: 0 0 8px var(--accent);
+}
+
+[data-fader-cap="retro"] .fader-cap {
+  width: 31px;
+  height: 25px;
+  border-radius: 2px;
+  background: linear-gradient(
+    180deg,
+    #828894 0%,
+    #5a606c 18%,
+    #3d424d 50%,
+    #525864 82%,
+    #2c303a 100%
+  );
+  border-top: 2px solid rgba(255, 255, 255, 0.45);
+  border-left: 1px solid rgba(255, 255, 255, 0.25);
+  border-right: 1px solid rgba(0, 0, 0, 0.65);
+  border-bottom: 2px solid rgba(0, 0, 0, 0.85);
+}
+
+/* ===================== BEVEL DEPTH STYLES ===================== */
+[data-bevel="flat"] .deck-chassis,
+[data-bevel="flat"] .fader-strip,
+[data-bevel="flat"] .macro-keycap,
+[data-bevel="flat"] .ws-icon-btn,
+[data-bevel="flat"] .ws-skins-btn,
+[data-bevel="flat"] .ticker-btn,
+[data-bevel="flat"] .btn,
+[data-bevel="flat"] .mute-pill {
+  box-shadow: none;
+}
+
+[data-bevel="flat"] .macro-keycap {
+  border: 1px solid var(--border-strong);
+}
+
+[data-bevel="flat"] .macro-keycap.pressed {
+  transform: translateY(1px);
+  filter: brightness(0.95);
+}
+
+[data-bevel="heavy"] .deck-chassis {
+  border-width: 2px;
+  box-shadow:
+    inset 0 2px 0 var(--bevel-light),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.55),
+    0 16px 36px rgba(0, 0, 0, 0.65);
+}
+
+[data-bevel="heavy"] .macro-keycap {
+  border-top: 2px solid var(--bevel-light);
+  border-bottom: 2px solid rgba(0, 0, 0, 0.85);
+  box-shadow:
+    0 4px 0 var(--key-shadow, rgba(0, 0, 0, 0.85)),
+    0 6px 12px rgba(0, 0, 0, 0.45);
+}
+
+[data-bevel="heavy"] .chassis-bay {
+  box-shadow:
+    inset 0 3px 10px rgba(0, 0, 0, 0.72),
+    0 1px 0 var(--bevel-light);
+}
+
+/* ===================== TYPOGRAPHY STYLES ===================== */
+[data-font-style="clean"] .fader-ch-name,
+[data-font-style="clean"] .ws-skins-btn,
+[data-font-style="clean"] .mute-pill,
+[data-font-style="clean"] .inspector-title,
+[data-font-style="clean"] .section-label {
+  font-family: var(--font-sans);
+  letter-spacing: 0.04em;
+}
+
+[data-font-style="retro"] .brand-wordmark,
+[data-font-style="retro"] .fader-ch-name,
+[data-font-style="retro"] .keycap-label,
+[data-font-style="retro"] .inspector-title,
+[data-font-style="retro"] .ws-skins-btn {
+  font-family: var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+
+/* ===================== LCD PHOSPHOR GLOW ===================== */
+[data-lcd-glow="on"] .brand-wordmark,
+[data-lcd-glow="on"] .ticker-text {
+  text-shadow: var(--brand-lcd-glow, none);
+}
+
+[data-lcd-glow="on"] .lcd-readout,
+[data-lcd-glow="on"] .discord-lcd.in-voice,
+[data-lcd-glow="on"] .inspector-title {
+  text-shadow: var(--accent-glow, none);
+}
+
+[data-lcd-glow="on"] .fader-cap-slit {
+  box-shadow: 0 0 6px var(--accent);
+}
+
+/* ===================== LIGHT SURFACE MODE ADAPTATION ===================== */
+[data-surface-mode="light"] ::-webkit-scrollbar-thumb {
+  background: rgba(15, 23, 42, 0.18);
+}
+
+[data-surface-mode="light"] ::-webkit-scrollbar-thumb:hover {
+  background: rgba(15, 23, 42, 0.34);
+}
+
+[data-surface-mode="light"] .windowshade-bar {
+  border-bottom-color: var(--frame-seam);
+}
+
+[data-surface-mode="light"] .windowshade-grooves {
+  background: repeating-linear-gradient(
+    180deg,
+    rgba(15, 23, 42, 0.14) 0px,
+    rgba(15, 23, 42, 0.14) 1px,
+    rgba(255, 255, 255, 0.65) 1px,
+    rgba(255, 255, 255, 0.65) 2px,
+    transparent 2px,
+    transparent 4px
+  );
+}
+
+[data-surface-mode="light"] .ticker-bar {
+  border-top-color: var(--frame-seam);
+}
+
+[data-surface-mode="light"] .docked-drawer {
+  border-left-color: var(--frame-seam);
+}
+
+[data-surface-mode="light"] .inspector-header {
+  border-bottom-color: var(--frame-seam);
+}
+
+[data-surface-mode="light"] .deck-chassis {
+  border-color: var(--border-strong);
+  box-shadow:
+    inset 0 1px 0 var(--bevel-light),
+    0 10px 26px rgba(15, 23, 42, 0.14);
+}
+
+[data-surface-mode="light"] .chassis-bay {
+  border-color: var(--border-subtle);
+  box-shadow: inset 0 2px 6px rgba(15, 23, 42, 0.14);
+}
+
+[data-surface-mode="light"] .fader-strip {
+  border-color: var(--border-subtle);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75);
+}
+
+[data-surface-mode="light"] .fader-strip:hover {
+  border-color: var(--border-hover);
+}
+
+[data-surface-mode="light"] .fader-tick {
+  background: linear-gradient(
+    90deg,
+    rgba(15, 23, 42, 0.24) 0%,
+    rgba(15, 23, 42, 0.24) 22%,
+    transparent 22%,
+    transparent 78%,
+    rgba(15, 23, 42, 0.24) 78%,
+    rgba(15, 23, 42, 0.24) 100%
+  );
+}
+
+[data-surface-mode="light"] .macro-keycap {
+  border-color: var(--border-strong);
+  border-bottom-color: rgba(15, 23, 42, 0.34);
+  box-shadow:
+    0 3px 0 rgba(15, 23, 42, 0.22),
+    0 4px 8px rgba(15, 23, 42, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+[data-surface-mode="light"] .macro-keycap.pressed {
+  box-shadow: 0 1px 0 rgba(15, 23, 42, 0.25), inset 0 1px 3px rgba(15, 23, 42, 0.18);
+}
+
+[data-surface-mode="light"] .panel-section {
+  border-bottom-color: var(--border-subtle);
+}
+
+[data-surface-mode="light"] .ticker-discord {
+  border-left-color: var(--border-strong);
+}
+
+[data-surface-mode="light"] .skin-card {
+  border-color: var(--border-subtle);
+}
+
+[data-surface-mode="light"] .skin-card:hover {
+  border-color: var(--border-hover);
+}
+
+/* Keep controls recessed inside dark LCD panels crisp on light skins */
+[data-surface-mode="light"] .ws-select,
+[data-surface-mode="light"] .fader-app-select,
+[data-surface-mode="light"] .input,
+[data-surface-mode="light"] .select,
+[data-surface-mode="light"] .textarea,
+[data-surface-mode="light"] .skin-color-label,
+[data-surface-mode="light"] .app-pill,
+[data-surface-mode="light"] .ticker-time {
+  color: var(--lcd-text);
+}
+
+[data-surface-mode="light"] .ws-mic-pill:not(.muted),
+[data-surface-mode="light"] .ws-status:not(.connected),
+[data-surface-mode="light"] .skin-color-hex,
+[data-surface-mode="light"] .empty-hint,
+[data-surface-mode="light"] .recorder-hint {
+  color: var(--lcd-muted);
+}
+
+[data-surface-mode="light"] .fader-app-select option,
+[data-surface-mode="light"] .fader-app-select optgroup {
+  background: var(--bg-lcd);
+  color: var(--lcd-text);
+}
+
+[data-surface-mode="light"] .app-pill.selected {
+  color: var(--text-primary);
+}
+
