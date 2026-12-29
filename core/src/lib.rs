@@ -7,6 +7,7 @@ pub mod engine;
 pub mod macro_engine;
 pub mod media;
 pub mod protocol;
+pub mod skins;
 
 pub use config::{
     AppConfig, AudioTarget, HardwareConfig, MacroAction, NoiseReduction, Profile, ThemePreset,
@@ -14,3 +15,4 @@ pub use config::{
 pub use engine::{DeviceStatus, PulseDeckEngine, RuntimeSnapshot, SliderRuntimeState};
 pub use media::{DiscordStatus, MediaTransportAction, NowPlayingInfo};
 pub use protocol::{DeviceModel, HidInputReport, HidOutputReport};
+pub use skins::{SkinColors, SkinCornerStyle, SkinDefinition, SkinTexture};

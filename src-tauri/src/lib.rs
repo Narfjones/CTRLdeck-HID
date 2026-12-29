@@ -1,6 +1,6 @@
 use pulsedeck_core::audio::AudioSessionInfo;
 use pulsedeck_core::{
-    AppConfig, DeviceModel, MediaTransportAction, PulseDeckEngine, RuntimeSnapshot,
+    AppConfig, DeviceModel, MediaTransportAction, PulseDeckEngine, RuntimeSnapshot, SkinDefinition,
 };
 use std::sync::Arc;
 use tauri::{
@@ -92,6 +92,24 @@ async fn media_transport(state: State<'_, AppState>, action: String) -> Result<(
     Ok(())
 }
 
+#[tauri::command]
+async fn list_skins(state: State<'_, AppState>) -> Result<Vec<SkinDefinition>, String> {
+    Ok(state.engine.list_skins())
+}
+
+#[tauri::command]
+async fn save_skin(
+    state: State<'_, AppState>,
+    skin: SkinDefinition,
+) -> Result<SkinDefinition, String> {
+    state.engine.save_skin(skin)
+}
+
+#[tauri::command]
+async fn delete_skin(state: State<'_, AppState>, skin_id: String) -> Result<(), String> {
+    state.engine.delete_skin(&skin_id)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let engine = PulseDeckEngine::new(None, false);
@@ -149,6 +167,9 @@ pub fn run() {
             simulate_slider_move,
             trigger_button,
             media_transport,
+            list_skins,
+            save_skin,
+            delete_skin,
         ])
         .run(tauri::generate_context!())
         .expect("error while running PulseDeck Tauri application");

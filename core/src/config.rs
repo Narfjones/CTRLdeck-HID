@@ -195,6 +195,8 @@ impl Default for HardwareConfig {
 pub struct AppConfig {
     pub version: u32,
     pub theme: ThemePreset,
+    #[serde(default)]
+    pub active_skin_id: Option<String>,
     pub start_minimized: bool,
     pub launch_on_startup: bool,
     pub hardware: HardwareConfig,
@@ -210,6 +212,7 @@ impl Default for AppConfig {
         Self {
             version: 3,
             theme: ThemePreset::Logitech,
+            active_skin_id: Some("hifi-amber".into()),
             start_minimized: false,
             launch_on_startup: false,
             hardware: HardwareConfig::default(),

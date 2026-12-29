@@ -99,9 +99,42 @@ export interface HardwareConfig {
   high_priority_thread: boolean;
 }
 
+export type SkinTexture = "brushed" | "matte" | "scanlines" | "carbon";
+
+export type SkinCornerStyle = "classic" | "rack" | "rounded";
+
+export interface SkinColors {
+  bg_canvas: string;
+  bg_frame: string;
+  bg_surface: string;
+  bg_elevated: string;
+  bg_recessed: string;
+  bg_lcd: string;
+  text_primary: string;
+  text_secondary: string;
+  text_muted: string;
+  brand_lcd: string;
+  accent: string;
+  led_green: string;
+  danger: string;
+}
+
+export interface SkinDefinition {
+  id: string;
+  name: string;
+  author: string;
+  builtin: boolean;
+  colors: SkinColors;
+  texture: SkinTexture;
+  corner_style: SkinCornerStyle;
+  background_image?: string | null;
+  background_opacity: number;
+}
+
 export interface AppConfig {
   version: number;
   theme: ThemePreset;
+  active_skin_id?: string | null;
   start_minimized: boolean;
   launch_on_startup: boolean;
   hardware: HardwareConfig;

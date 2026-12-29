@@ -9,7 +9,14 @@ import {
   type Profile,
   type ResponseCurve,
   type RuntimeSnapshot,
+  type SkinDefinition,
 } from "./types";
+import {
+  BUILTIN_SKINS,
+  DEFAULT_SKIN_ID,
+  isBuiltinSkinId,
+  sanitizeSkinId,
+} from "./skins";
 
 declare global {
   interface Window {
@@ -22,6 +29,7 @@ export function isTauriRuntime(): boolean {
 }
 
 const STORAGE_KEY = "pulsedeck_config_v2";
+const CUSTOM_SKINS_KEY = "pulsedeck_custom_skins_v1";
 
 function applyCurve(x: number, curve: ResponseCurve): number {
   const c = Math.max(0, Math.min(1, x));
@@ -292,6 +300,7 @@ export function createDefaultConfig(): AppConfig {
   return {
     version: 3,
     theme: "logitech",
+    active_skin_id: DEFAULT_SKIN_ID,
     start_minimized: false,
     launch_on_startup: false,
     hardware: {
@@ -706,6 +715,67 @@ class BrowserMockBackend {
       },
     };
   }
+
+  private loadCustomSkins(): SkinDefinition[] {
+    try {
+      const raw = localStorage.getItem(CUSTOM_SKINS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed as SkinDefinition[];
+      }
+    } catch {
+      // ignore
+    }
+    return [];
+  }
+
+  private saveCustomSkins(customs: SkinDefinition[]) {
+    try {
+      localStorage.setItem(CUSTOM_SKINS_KEY, JSON.stringify(customs));
+    } catch {
+      // ignore
+    }
+  }
+
+  listSkins(): SkinDefinition[] {
+    const customs = this.loadCustomSkins().sort((a, b) =>
+      a.name.toLowerCase().localeCompare(b.name.toLowerCase())
+    );
+    return [...structuredClone(BUILTIN_SKINS), ...customs];
+  }
+
+  saveSkin(skin: SkinDefinition): SkinDefinition {
+    const clean = structuredClone(skin);
+    const name = clean.name.trim();
+    if (!name) throw new Error("Skin name cannot be empty");
+    let id = sanitizeSkinId(clean.id || name);
+    if (isBuiltinSkinId(id)) id = `${id}-custom`;
+    clean.id = id;
+    clean.name = name.slice(0, 40);
+    clean.author = (clean.author || "").trim().slice(0, 32);
+    clean.builtin = false;
+    clean.background_opacity = Math.max(
+      0.05,
+      Math.min(0.85, clean.background_opacity ?? 0.22)
+    );
+    const customs = this.loadCustomSkins().filter((s) => s.id !== clean.id);
+    customs.push(clean);
+    this.saveCustomSkins(customs);
+    return clean;
+  }
+
+  deleteSkin(skinId: string): void {
+    const cleanId = sanitizeSkinId(skinId);
+    if (isBuiltinSkinId(cleanId)) {
+      throw new Error("Built-in skins cannot be deleted");
+    }
+    const customs = this.loadCustomSkins().filter((s) => s.id !== cleanId);
+    this.saveCustomSkins(customs);
+    if (this.config.active_skin_id === cleanId) {
+      this.config.active_skin_id = DEFAULT_SKIN_ID;
+      this.saveConfig();
+    }
+  }
 }
 
 const mockBackend = new BrowserMockBackend();
@@ -782,5 +852,27 @@ export const backend = {
     if (isTauriRuntime()) {
       await invoke("media_transport", { action });
     }
+  },
+
+  async listSkins(): Promise<SkinDefinition[]> {
+    if (isTauriRuntime()) {
+      return invoke<SkinDefinition[]>("list_skins");
+    }
+    return mockBackend.listSkins();
+  },
+
+  async saveSkin(skin: SkinDefinition): Promise<SkinDefinition> {
+    if (isTauriRuntime()) {
+      return invoke<SkinDefinition>("save_skin", { skin });
+    }
+    return mockBackend.saveSkin(skin);
+  },
+
+  async deleteSkin(skinId: string): Promise<void> {
+    if (isTauriRuntime()) {
+      await invoke("delete_skin", { skinId });
+      return;
+    }
+    mockBackend.deleteSkin(skinId);
   },
 };

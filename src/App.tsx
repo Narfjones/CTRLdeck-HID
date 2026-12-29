@@ -1,10 +1,23 @@
-import React, { useCallback, useEffect, useState } from "react";
-import { Mic, MicOff, PanelRightClose, PanelRightOpen, Plus } from "lucide-react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  Mic,
+  MicOff,
+  Palette,
+  PanelRightClose,
+  PanelRightOpen,
+  Plus,
+} from "lucide-react";
 import { backend, createDefaultConfig } from "./bridge";
 import { DeckVisualizer, type SelectedItem } from "./components/DeckVisualizer";
 import { MacroInspector } from "./components/MacroInspector";
 import { NowPlayingTicker } from "./components/NowPlayingTicker";
+import { SkinDrawer } from "./components/SkinDrawer";
 import { SliderInspector } from "./components/SliderInspector";
+import {
+  BUILTIN_SKINS,
+  DEFAULT_SKIN_ID,
+  applySkinToDocument,
+} from "./skins";
 import {
   DEVICE_MODEL_SPECS,
   type AppConfig,
@@ -12,24 +25,23 @@ import {
   type MacroButtonConfig,
   type Profile,
   type RuntimeSnapshot,
+  type SkinDefinition,
   type SliderChannelConfig,
-  type ThemePreset,
 } from "./types";
 
-const THEME_OPTIONS: Array<{ id: ThemePreset; title: string; hex: string }> = [
-  { id: "logitech", title: "Hi-Fi Amber", hex: "#F5A623" },
-  { id: "razer", title: "Classic Green", hex: "#39D353" },
-  { id: "redragon", title: "Studio Red", hex: "#E05252" },
-];
+type DrawerMode = "inspector" | "skins";
 
 export const App: React.FC = () => {
   const [config, setConfig] = useState<AppConfig>(createDefaultConfig);
   const [snapshot, setSnapshot] = useState<RuntimeSnapshot | null>(null);
+  const [skins, setSkins] = useState<SkinDefinition[]>(BUILTIN_SKINS);
+  const [previewSkin, setPreviewSkin] = useState<SkinDefinition | null>(null);
   const [selected, setSelected] = useState<SelectedItem>({
     kind: "slider",
     index: 0,
   });
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerMode, setDrawerMode] = useState<DrawerMode>("inspector");
 
   useEffect(() => {
     let mounted = true;
@@ -38,6 +50,9 @@ export const App: React.FC = () => {
     });
     backend.getSnapshot().then((snap) => {
       if (mounted) setSnapshot(snap);
+    });
+    backend.listSkins().then((list) => {
+      if (mounted && list.length > 0) setSkins(list);
     });
     return () => {
       mounted = false;
@@ -104,6 +119,7 @@ export const App: React.FC = () => {
       if (e.key !== "Escape") return;
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      setPreviewSkin(null);
       setDrawerOpen(false);
     };
     window.addEventListener("keydown", onKeyDown);
@@ -122,9 +138,24 @@ export const App: React.FC = () => {
     });
   }, [config.hardware.slider_count, config.hardware.button_count]);
 
+  const activeSkinId = useMemo(() => {
+    if (config.active_skin_id) return config.active_skin_id;
+    if (config.theme === "razer") return "obsidian-green";
+    if (config.theme === "redragon") return "studio-crimson";
+    return DEFAULT_SKIN_ID;
+  }, [config.active_skin_id, config.theme]);
+
+  const activeSkin = useMemo(() => {
+    return (
+      skins.find((s) => s.id === activeSkinId) ??
+      skins[0] ??
+      BUILTIN_SKINS[0]
+    );
+  }, [skins, activeSkinId]);
+
   useEffect(() => {
-    document.documentElement.setAttribute("data-theme", config.theme);
-  }, [config.theme]);
+    applySkinToDocument(previewSkin ?? activeSkin);
+  }, [previewSkin, activeSkin]);
 
   const activeProfile: Profile =
     config.profiles.find((p) => p.id === config.active_profile_id) ??
@@ -136,8 +167,50 @@ export const App: React.FC = () => {
     setConfig(saved);
   }, []);
 
-  const handleThemeChange = (theme: ThemePreset) => {
-    void persistConfig({ ...config, theme });
+  const handleSelectSkin = (skinId: string) => {
+    setPreviewSkin(null);
+    void persistConfig({ ...config, active_skin_id: skinId });
+  };
+
+  const handleSaveSkin = async (
+    skin: SkinDefinition
+  ): Promise<SkinDefinition> => {
+    const saved = await backend.saveSkin(skin);
+    const updatedList = await backend.listSkins();
+    setSkins(updatedList);
+    setPreviewSkin(null);
+    await persistConfig({ ...config, active_skin_id: saved.id });
+    return saved;
+  };
+
+  const handleDeleteSkin = async (skinId: string): Promise<void> => {
+    await backend.deleteSkin(skinId);
+    const updatedList = await backend.listSkins();
+    setSkins(updatedList);
+    if (activeSkinId === skinId) {
+      const fresh = await backend.getConfig();
+      setConfig(fresh);
+    }
+  };
+
+  const handleToggleSkinsDrawer = () => {
+    if (drawerOpen && drawerMode === "skins") {
+      setPreviewSkin(null);
+      setDrawerOpen(false);
+    } else {
+      setDrawerMode("skins");
+      setDrawerOpen(true);
+    }
+  };
+
+  const handleToggleInspectorDrawer = () => {
+    if (drawerOpen) {
+      setPreviewSkin(null);
+      setDrawerOpen(false);
+    } else {
+      setDrawerMode("inspector");
+      setDrawerOpen(true);
+    }
   };
 
   const handleProfileSwitch = async (profileId: string) => {
@@ -161,6 +234,8 @@ export const App: React.FC = () => {
   const handleSelectItem = (item: SelectedItem, openDrawer = true) => {
     setSelected(item);
     if (openDrawer) {
+      setPreviewSkin(null);
+      setDrawerMode("inspector");
       setDrawerOpen(true);
     }
   };
@@ -301,37 +376,33 @@ export const App: React.FC = () => {
                 ) : (
                   <Mic size={11} />
                 )}
-                <span>{snapshot.status.mic_muted ? "MIC MUTED" : "MIC LIVE"}</span>
+                <span>
+                  {snapshot.status.mic_muted ? "MIC MUTED" : "MIC LIVE"}
+                </span>
               </div>
             )}
 
-            <div
-              className="theme-switcher"
-              role="group"
-              aria-label="Display color"
+            <button
+              type="button"
+              className={`ws-skins-btn ${
+                drawerOpen && drawerMode === "skins" ? "active" : ""
+              }`}
+              onClick={handleToggleSkinsDrawer}
+              title={`Skins (${activeSkin.name})`}
+              aria-label="Open Winamp Skins"
             >
-              {THEME_OPTIONS.map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  className={`theme-btn ${config.theme === t.id ? "active" : ""}`}
-                  onClick={() => handleThemeChange(t.id)}
-                  title={t.title}
-                  aria-label={t.title}
-                >
-                  <span className="theme-dot" style={{ background: t.hex }} />
-                </button>
-              ))}
-            </div>
+              <Palette size={12} />
+              <span>Skins</span>
+            </button>
 
             <button
               type="button"
-              className={`ws-icon-btn ${drawerOpen ? "active" : ""}`}
-              onClick={() => setDrawerOpen((o) => !o)}
-              title={drawerOpen ? "Close editor drawer" : "Open editor drawer"}
-              aria-label={
-                drawerOpen ? "Close editor drawer" : "Open editor drawer"
-              }
+              className={`ws-icon-btn ${
+                drawerOpen && drawerMode === "inspector" ? "active" : ""
+              }`}
+              onClick={handleToggleInspectorDrawer}
+              title={drawerOpen ? "Close drawer" : "Open editor drawer"}
+              aria-label={drawerOpen ? "Close drawer" : "Open editor drawer"}
             >
               {drawerOpen ? (
                 <PanelRightClose size={14} />
@@ -353,7 +424,9 @@ export const App: React.FC = () => {
                   sliderCount={config.hardware.slider_count}
                   buttonCount={config.hardware.button_count}
                   snapshot={snapshot}
-                  selected={drawerOpen ? selected : null}
+                  selected={
+                    drawerOpen && drawerMode === "inspector" ? selected : null
+                  }
                   onSelect={(item) => handleSelectItem(item, true)}
                   onDragSlider={handleDragSlider}
                   onQuickAssignTarget={handleQuickAssignSliderTarget}
@@ -364,7 +437,20 @@ export const App: React.FC = () => {
 
               {drawerOpen && (
                 <div className="docked-drawer">
-                  {selected.kind === "slider" ? (
+                  {drawerMode === "skins" ? (
+                    <SkinDrawer
+                      skins={skins}
+                      activeSkinId={activeSkin.id}
+                      onSelectSkin={handleSelectSkin}
+                      onPreviewSkin={setPreviewSkin}
+                      onSaveSkin={handleSaveSkin}
+                      onDeleteSkin={handleDeleteSkin}
+                      onClose={() => {
+                        setPreviewSkin(null);
+                        setDrawerOpen(false);
+                      }}
+                    />
+                  ) : selected.kind === "slider" ? (
                     <SliderInspector
                       channel={safeSlider}
                       sessions={snapshot.sessions}

@@ -181,6 +181,30 @@ impl PulseDeckEngine {
         self.media_monitor.transport(action);
     }
 
+    pub fn list_skins(&self) -> Vec<crate::skins::SkinDefinition> {
+        let dir = crate::skins::skins_dir_for_config(&self.config_path);
+        crate::skins::load_all_skins(&dir)
+    }
+
+    pub fn save_skin(
+        &self,
+        skin: crate::skins::SkinDefinition,
+    ) -> Result<crate::skins::SkinDefinition, String> {
+        let dir = crate::skins::skins_dir_for_config(&self.config_path);
+        crate::skins::save_custom_skin(&dir, skin)
+    }
+
+    pub fn delete_skin(&self, skin_id: &str) -> Result<(), String> {
+        let dir = crate::skins::skins_dir_for_config(&self.config_path);
+        crate::skins::delete_custom_skin(&dir, skin_id)?;
+        let mut cfg = self.config.read().clone();
+        if cfg.active_skin_id.as_deref() == Some(skin_id) {
+            cfg.active_skin_id = Some("hifi-amber".into());
+            let _ = self.update_config(cfg);
+        }
+        Ok(())
+    }
+
     pub fn get_config(&self) -> AppConfig {
         self.config.read().clone()
     }
